@@ -1,0 +1,618 @@
+"use client";
+
+import { useState, useCallback, useEffect, useMemo } from "react";
+import { GoogleMap, useJsApiLoader, Marker, InfoWindow } from "@react-google-maps/api";
+import { useCardStore } from "@/store/useCardStore";
+import { mockStores, mockCards, Store, mobilePayments } from "@/data/mockData";
+import { getBestCardsForStore, getPromotedCardRecommendation, getMergedCards, EvaluatedReward, PromotedCardRecommendation } from "@/utils/cardUtils";
+import { getLocalizedStore } from "@/utils/storeLocalization";
+import { ArrowLeft, MapPin, Navigation, Info, AlertTriangle, Trash2, CheckCircle2 } from "lucide-react";
+import Link from "next/link";
+import { CardAvatar } from "@/components/ui/CardAvatar";
+import { AffiliatePromoBanner } from "@/components/features/AffiliatePromoBanner";
+
+const QUICK_CATEGORIES = [
+  { label: "🏪 超商", keyword: "超商 便利商店" },
+  { label: "🍜 餐廳", keyword: "餐廳 restaurant" },
+  { label: "⛽ 加油站", keyword: "加油站 gas station" },
+  { label: "☕ 咖啡", keyword: "咖啡 cafe" },
+  { label: "🏪 超市", keyword: "超市 supermarket" },
+  { label: "🏦 銀行", keyword: "銀行 ATM" },
+  { label: "💊 藥妝", keyword: "藥妝 pharmacy" },
+  { label: "🅿️ 停車場", keyword: "停車場 parking" },
+];
+
+// 類別對應顏色（用於探索圓點）
+const CATEGORY_COLORS: Record<string, string> = {
+  超商: "#f59e0b",
+  超市: "#10b981",
+  咖啡: "#92400e",
+  餐飲: "#ef4444",
+  藥妝: "#8b5cf6",
+  百貨: "#3b82f6",
+  服飾: "#ec4899",
+  "3C": "#6366f1",
+  加油站: "#f97316",
+  銀行: "#14b8a6",
+  停車場: "#6b7280",
+  其他: "#94a3b8",
+};
+
+function getCategoryColor(cat: string) {
+  return CATEGORY_COLORS[cat] || CATEGORY_COLORS["其他"];
+}
+
+// 自訂 SVG marker（data URL）
+function makeCircleMarker(color: string, withCheck = false) {
+  const check = withCheck
+    ? `<path d="M7 12l3.5 3.5L17 9" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>`
+    : "";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28">
+    <circle cx="14" cy="14" r="11" fill="${color}" stroke="white" stroke-width="2.5"/>
+    ${check}
+  </svg>`;
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
+
+function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+const containerStyle = { width: "100%", height: "50vh", borderRadius: "16px" };
+const defaultCenter = { lat: 25.0422, lng: 121.5332 };
+
+export default function LocationPage() {
+  const {
+    ownedCardIds,
+    ownedPaymentMethods,
+    currentLocation,
+    setCurrentLocation,
+    customCards,
+    userNationality,
+    googleMapsApiKey,
+    googleMapsQuotaExceeded,
+    setGoogleMapsQuotaExceeded,
+    exploredStores,
+    markStoreExplored,
+    clearExploredStores,
+    pendingStoreId,
+    setPendingStoreId,
+    strategyMode,
+    spendAmount,
+    promotedCards,
+    fetchPromotedCards,
+  } = useCardStore();
+
+  useEffect(() => {
+    fetchPromotedCards();
+  }, [fetchPromotedCards]);
+
+  const { isLoaded, loadError } = useJsApiLoader({
+    id: "google-map-script",
+    googleMapsApiKey: googleMapsApiKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "",
+  });
+
+  const allCards = getMergedCards(mockCards, customCards);
+
+  const [map, setMap] = useState<google.maps.Map | null>(null);
+  const [userLocation, setUserLocation] = useState<google.maps.LatLngLiteral | null>(currentLocation);
+  const [selectedStore, setSelectedStore] = useState<Store | null>(null);
+  const [fetchedStores, setFetchedStores] = useState<Store[]>(mockStores);
+  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+
+  const onLoad = useCallback((m: google.maps.Map) => setMap(m), []);
+  const onUnmount = useCallback(() => setMap(null), []);
+
+  const bestCards = useMemo<EvaluatedReward[]>(() => {
+    if (!selectedStore) return [];
+    return getBestCardsForStore(
+      selectedStore.id,
+      ownedCardIds,
+      ownedPaymentMethods,
+      allCards,
+      selectedStore.category,
+      { strategy: strategyMode, spendAmount, currentDate: new Date() }
+    );
+  }, [selectedStore, ownedCardIds, ownedPaymentMethods, allCards, strategyMode, spendAmount]);
+
+  const promotedCard = useMemo<PromotedCardRecommendation | null>(() => {
+    if (!selectedStore) return null;
+    return getPromotedCardRecommendation(
+      selectedStore.id,
+      ownedCardIds,
+      allCards,
+      bestCards[0],
+      selectedStore.category,
+      { strategy: strategyMode, spendAmount, currentDate: new Date(), promotedCards }
+    );
+  }, [selectedStore, ownedCardIds, allCards, bestCards, strategyMode, spendAmount, promotedCards]);
+
+  const handleStoreClick = (store: Store) => {
+    setSelectedStore(store);
+    // 記錄探索
+    markStoreExplored({ id: store.id, name: store.name, category: store.category });
+  };
+
+  const fetchStoresData = async (lat: number, lng: number, keyword?: string) => {
+    try {
+      const apiKeyParam = googleMapsApiKey ? `&apiKey=${encodeURIComponent(googleMapsApiKey)}` : "";
+      const langParam = `&lang=${encodeURIComponent(userNationality || "zh-TW")}`;
+      const keywordParam = keyword ? `&keyword=${encodeURIComponent(keyword)}` : "";
+      const res = await fetch(`/api/places?lat=${lat}&lng=${lng}${apiKeyParam}${langParam}${keywordParam}`);
+      const data = await res.json();
+      if (data.isQuotaExceeded || res.status === 429) setGoogleMapsQuotaExceeded(true);
+      let stores: Store[] = data.stores || [];
+      if (stores.length === 0) stores = mockStores.map((s) => getLocalizedStore(s, userNationality));
+      else stores = stores.map((s) => getLocalizedStore(s, userNationality));
+      const distances = stores.map((store) => ({ store, distance: getDistance(lat, lng, store.lat, store.lng) }));
+      distances.sort((a, b) => a.distance - b.distance);
+      const sorted = distances.slice(0, 10).map((d) => d.store);
+      setFetchedStores(sorted);
+
+      // 若有 pending store，自動選中
+      if (pendingStoreId) {
+        const target = sorted.find((s) => s.id === pendingStoreId);
+        if (target) {
+          setSelectedStore(target);
+          markStoreExplored({ id: target.id, name: target.name, category: target.category });
+        }
+        setPendingStoreId(null);
+      }
+    } catch (error) {
+      console.error("Failed to fetch stores:", error);
+    }
+  };
+
+  const handleCategoryClick = (cat: (typeof QUICK_CATEGORIES)[0]) => {
+    const isActive = activeCategory === cat.keyword;
+    if (isActive) {
+      setActiveCategory(null);
+      if (userLocation) fetchStoresData(userLocation.lat, userLocation.lng);
+    } else {
+      setActiveCategory(cat.keyword);
+      if (userLocation) fetchStoresData(userLocation.lat, userLocation.lng, cat.keyword);
+    }
+  };
+
+  useEffect(() => {
+    if (!currentLocation) return;
+    const id = setTimeout(() => {
+      void fetchStoresData(currentLocation.lat, currentLocation.lng);
+    }, 0);
+    return () => clearTimeout(id);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleMapDragEnd = () => {
+    if (!map) return;
+    const center = map.getCenter();
+    if (center) {
+      const lat = center.lat(), lng = center.lng();
+      setCurrentLocation(lat, lng);
+      setUserLocation({ lat, lng });
+      fetchStoresData(lat, lng);
+    }
+  };
+
+  const handleMapClick = (e: google.maps.MapMouseEvent) => {
+    if (!e.latLng) return;
+    const lat = e.latLng.lat(), lng = e.latLng.lng();
+    setCurrentLocation(lat, lng);
+    setUserLocation({ lat, lng });
+    fetchStoresData(lat, lng);
+  };
+
+  const locateUser = () => {
+    if (!navigator.geolocation) { alert("您的瀏覽器不支援定位功能。"); return; }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const loc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+        setUserLocation(loc);
+        setCurrentLocation(loc.lat, loc.lng);
+        map?.panTo(loc);
+        map?.setZoom(16);
+        fetchStoresData(loc.lat, loc.lng);
+      },
+      () => alert("無法取得您的位置權限。")
+    );
+  };
+
+  // 探索圓點的 set，方便 O(1) 查詢
+  const exploredIdSet = new Set(exploredStores.map((s) => s.id));
+
+  if (loadError) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen p-6 text-center max-w-md mx-auto">
+        <div className="w-12 h-12 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-4">
+          <AlertTriangle className="w-6 h-6" />
+        </div>
+        <h2 className="font-bold text-lg mb-2">地圖載入失敗</h2>
+        <p className="text-muted-foreground text-sm mb-6 leading-relaxed">
+          Google Maps API 連線失敗，可能因金鑰未設定、無效或<strong>調用額度已達上限 (Quota Exceeded)</strong>。請前往「我的」設定更新金鑰。
+        </p>
+        <div className="flex gap-3">
+          <Link href="/profile" className="px-4 py-2.5 bg-primary text-primary-foreground font-bold rounded-xl text-sm shadow-sm">
+            前往「我的」更新金鑰
+          </Link>
+          <Link href="/" className="px-4 py-2.5 border border-border rounded-xl text-sm font-medium hover:bg-muted">
+            返回首頁
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col min-h-screen bg-background">
+      <div className="flex items-center p-4">
+        <Link href="/" className="p-2 -ml-2 text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="w-6 h-6" />
+        </Link>
+        <h1 className="text-2xl font-bold ml-2">搜尋附近店家</h1>
+      </div>
+
+      {googleMapsQuotaExceeded && (
+        <div className="mx-4 mb-3 p-3 bg-amber-500/15 border-2 border-amber-500/40 rounded-2xl flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs text-amber-800 dark:text-amber-200 font-medium">
+            <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0" />
+            <span>Google Maps API 金鑰已達調用上限！請更新金鑰。</span>
+          </div>
+          <Link href="/profile" className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg whitespace-nowrap">
+            前往更新
+          </Link>
+        </div>
+      )}
+
+      <div className="px-4 relative flex-1 flex flex-col">
+        {/* ── 地圖 ── */}
+        <div className="relative mb-4 shadow-sm border rounded-2xl overflow-hidden bg-muted">
+          {!isLoaded ? (
+            <div className="w-full h-[50vh] flex items-center justify-center">
+              <span className="text-muted-foreground">載入地圖中...</span>
+            </div>
+          ) : (
+            <>
+              <GoogleMap
+                mapContainerStyle={containerStyle}
+                center={userLocation || defaultCenter}
+                zoom={16}
+                onLoad={onLoad}
+                onUnmount={onUnmount}
+                onDragEnd={handleMapDragEnd}
+                onClick={handleMapClick}
+                options={{ disableDefaultUI: true, zoomControl: true }}
+              >
+                {/* 使用者位置 */}
+                {userLocation && (
+                  <Marker
+                    position={userLocation}
+                    icon={{ url: "http://maps.google.com/mapfiles/ms/icons/blue-dot.png" }}
+                    zIndex={200}
+                  />
+                )}
+
+                {/* 店家 Marker */}
+                {fetchedStores.map((store) => {
+                  const isExplored = exploredIdSet.has(store.id);
+                  const storeBestCards = getBestCardsForStore(
+                    store.id,
+                    ownedCardIds,
+                    ownedPaymentMethods,
+                    allCards,
+                    store.category,
+                    { strategy: strategyMode, spendAmount, currentDate: new Date() }
+                  );
+                  const hasBestCard = storeBestCards.length > 0;
+                  const catColor = getCategoryColor(store.category);
+
+                  // 圖示優先順序：已探索且有最佳卡 → 綠圈✓ | 已探索無卡 → 灰圈✓ | 未探索有卡 → 彩色圓 | 未探索 → 紅圓
+                  let iconUrl: string;
+                  if (isExplored) {
+                    iconUrl = makeCircleMarker(hasBestCard ? catColor : "#6b7280", true);
+                  } else if (hasBestCard) {
+                    iconUrl = makeCircleMarker(catColor, false);
+                  } else {
+                    iconUrl = makeCircleMarker("#ef4444", false);
+                  }
+
+                  return (
+                    <Marker
+                      key={store.id}
+                      position={{ lat: store.lat, lng: store.lng }}
+                      onClick={() => handleStoreClick(store)}
+                      icon={{
+                        url: iconUrl,
+                        scaledSize: window.google?.maps ? new window.google.maps.Size(28, 28) : undefined,
+                        anchor: window.google?.maps ? new window.google.maps.Point(14, 14) : undefined,
+                      }}
+                      zIndex={selectedStore?.id === store.id ? 100 : isExplored ? 10 : 1}
+                    />
+                  );
+                })}
+
+                {/* Info Window */}
+                {selectedStore && (
+                  <InfoWindow
+                    position={{ lat: selectedStore.lat, lng: selectedStore.lng }}
+                    onCloseClick={() => setSelectedStore(null)}
+                  >
+                    <div className="p-1 text-black">
+                      <div className="flex items-center gap-1.5 mb-0.5">
+                        {exploredIdSet.has(selectedStore.id) && (
+                          <span
+                            className="inline-block w-2.5 h-2.5 rounded-full flex-shrink-0"
+                            style={{ background: getCategoryColor(selectedStore.category) }}
+                          />
+                        )}
+                        <h3 className="font-bold text-sm">{selectedStore.name}</h3>
+                      </div>
+                      <p className="text-xs text-gray-500">{selectedStore.category}</p>
+                    </div>
+                  </InfoWindow>
+                )}
+              </GoogleMap>
+
+              {/* 定位按鈕 */}
+              <button
+                onClick={locateUser}
+                className="absolute bottom-4 right-4 bg-background border shadow-md p-3 rounded-full text-foreground hover:bg-muted transition-colors"
+                aria-label="定位"
+              >
+                <Navigation className="w-5 h-5 text-primary" />
+              </button>
+            </>
+          )}
+        </div>
+
+        {/* ── 探索紀錄圓點列 ── */}
+        {exploredStores.length > 0 && (
+          <div className="mb-4">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">👣 探索紀錄</span>
+                <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded-full font-bold">
+                  {exploredStores.length}
+                </span>
+              </div>
+              <button
+                onClick={clearExploredStores}
+                className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-destructive transition-colors"
+              >
+                <Trash2 className="w-3 h-3" />
+                清除
+              </button>
+            </div>
+
+            <div className="flex gap-2.5 overflow-x-auto pb-1 scrollbar-hide">
+              {exploredStores.map((s) => (
+                <button
+                  key={`${s.id}-${s.exploredAt}`}
+                  onClick={() => {
+                    const store = fetchedStores.find((fs) => fs.id === s.id);
+                    if (store) handleStoreClick(store);
+                  }}
+                  className="flex-shrink-0 flex flex-col items-center gap-1 group"
+                  title={s.name}
+                >
+                  {/* 彩色圓點 */}
+                  <div
+                    className="w-8 h-8 rounded-full flex items-center justify-center shadow-sm ring-2 ring-white dark:ring-background transition-transform group-hover:scale-110"
+                    style={{ background: getCategoryColor(s.category) }}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <path d="M2.5 7l3 3 6-6" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  </div>
+                  {/* 店名（截短） */}
+                  <span className="text-[10px] text-muted-foreground max-w-[52px] truncate text-center leading-tight">
+                    {s.name.length > 6 ? s.name.slice(0, 6) + "…" : s.name}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ── 類別快選 ── */}
+        <div className="mb-4">
+          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+            {QUICK_CATEGORIES.map((cat) => {
+              const isActive = activeCategory === cat.keyword;
+              return (
+                <button
+                  key={cat.keyword}
+                  onClick={() => handleCategoryClick(cat)}
+                  className={`flex-shrink-0 px-3.5 py-2 rounded-full text-sm font-medium border transition-all ${isActive
+                    ? "bg-primary text-primary-foreground border-primary shadow-sm scale-95"
+                    : "bg-card border-border text-foreground hover:bg-muted hover:border-primary/40"
+                    }`}
+                >
+                  {cat.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* ── 選中店家面板 ── */}
+        <div className="flex-1 pb-24">
+          {!selectedStore ? (
+            <div className="flex flex-col items-center justify-center py-10 text-muted-foreground border border-dashed rounded-2xl">
+              <MapPin className="w-8 h-8 mb-2 opacity-50" />
+              <p>點擊地圖上的圓點，查看推薦信用卡</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-center gap-2 pb-2 border-b">
+                {/* 探索狀態圓點 */}
+                <div
+                  className="w-3 h-3 rounded-full flex-shrink-0 ring-2 ring-background shadow-sm"
+                  style={{ background: getCategoryColor(selectedStore.category) }}
+                />
+                <div className="flex-1 min-w-0">
+                  <h2 className="text-xl font-bold truncate">{selectedStore.name}</h2>
+                  <p className="text-sm text-muted-foreground">{selectedStore.category}</p>
+                </div>
+                {exploredIdSet.has(selectedStore.id) && (
+                  <span className="text-[10px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-full font-bold flex-shrink-0">
+                    ✓ 已探索
+                  </span>
+                )}
+              </div>
+
+              {ownedCardIds.length === 0 ? (
+                <div className="p-4 bg-primary/5 rounded-2xl border border-primary/20 flex items-start gap-3">
+                  <Info className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-medium text-primary">您尚未設定持有的信用卡</p>
+                    <Link href="/dashboard" className="text-sm underline text-primary/80">前往「我的錢包」設定</Link>
+                  </div>
+                </div>
+              ) : bestCards.length > 0 ? (
+                <div className="space-y-3">
+                  <h3 className="font-medium text-sm text-muted-foreground">為您推薦最佳支付組合</h3>
+
+                  {/* 若在「推薦更強神卡」模式下且手頭卡片已是市場最高，正面提示使用者不用多辦卡 */}
+                  {strategyMode === 'max_rate' && !promotedCard && bestCards.length > 0 && (
+                    <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2.5 text-emerald-800 dark:text-emerald-300 shadow-2xs">
+                      <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                      <div className="text-xs">
+                        <span className="font-extrabold text-sm">🎉 不用多辦卡，你的卡已經夠用了！</span>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                          您現有卡片回饋（{bestCards[0]?.rewardInfo.totalRate.toFixed(1)}%）已是市場最高，無需額外申辦。
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 若市場推廣卡回饋高於持有卡，優先顯示推薦申辦選項；若無更高則照舊 */}
+                  {promotedCard && (
+                    <div
+                      onClick={() => {
+                        if (promotedCard.card.affiliateUrl) {
+                          window.open(promotedCard.card.affiliateUrl, '_blank', 'noopener,noreferrer');
+                        }
+                      }}
+                      className="flex items-start p-3.5 border-2 border-amber-400/80 rounded-2xl bg-gradient-to-r from-amber-500/10 via-orange-500/5 to-primary/5 shadow-xs gap-3.5 cursor-pointer hover:border-amber-500 transition-all group"
+                      title="點擊前往申辦"
+                    >
+                      <div className="w-16 h-10 rounded-md bg-muted overflow-hidden flex-shrink-0 border border-amber-300/60">
+                        <CardAvatar bank={promotedCard.card.bank} name={promotedCard.card.name} imageUrl={promotedCard.card.imageUrl} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex justify-between items-start gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-gradient-to-r from-amber-500 to-orange-500 text-white flex-shrink-0">
+                              推薦神卡
+                            </span>
+                            <h4 className="font-bold text-sm leading-tight truncate">{promotedCard.card.name}</h4>
+                          </div>
+                          <span className="inline-block px-2 py-0.5 text-xs font-extrabold rounded-full bg-gradient-to-r from-orange-500 to-rose-500 text-white flex-shrink-0">
+                            {promotedCard.bestReward.totalRate.toFixed(1)}%
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                          <span className="text-[10px] font-bold text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-900/50 px-1.5 py-0.5 rounded-full">
+                            比持卡多出 +{promotedCard.rateDiff}%
+                          </span>
+                          {promotedCard.bestReward.requiredPlan && (
+                            <span className="text-[10px] text-muted-foreground bg-background px-1.5 py-0.5 rounded border border-border">
+                              {promotedCard.bestReward.requiredPlan}方案
+                            </span>
+                          )}
+                          <span className="text-[10px] text-primary font-bold underline group-hover:opacity-80 ml-auto">
+                            前往申辦 →
+                          </span>
+                        </div>
+                        {promotedCard.card.promoHighlight && (
+                          <p className="text-[11px] text-muted-foreground mt-1 truncate">
+                            ✨ {promotedCard.card.promoHighlight}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {bestCards.map((evaluated, index) => {
+                    const { planMatched, requiredPlan, totalRate, paymentMethod, description } = evaluated.rewardInfo;
+                    const needsPlanSwitch = !planMatched && !!requiredPlan;
+                    return (
+                      <div
+                        key={`${evaluated.card.id}-${index}`}
+                        className={`flex items-start p-4 border rounded-2xl bg-card shadow-sm gap-4 ${needsPlanSwitch ? 'border-amber-300/70' : ''
+                          }`}
+                      >
+                        <div className="w-16 h-10 rounded-md bg-muted overflow-hidden flex-shrink-0">
+                          <CardAvatar
+                            bank={evaluated.card.bank}
+                            name={evaluated.card.name}
+                            imageUrl={evaluated.card.imageUrl}
+                          />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex justify-between items-start gap-2">
+                            <h4 className="font-bold text-sm leading-tight">{evaluated.card.name}</h4>
+                            <span className={`inline-block px-2 py-0.5 text-xs font-bold rounded-full flex-shrink-0 ${needsPlanSwitch
+                              ? 'bg-amber-100 text-amber-700'
+                              : 'bg-green-100 text-green-700'
+                              }`}>
+                              {totalRate.toFixed(1)}%
+                            </span>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                            {strategyMode === 'max_rate' && needsPlanSwitch ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  useCardStore.getState().updateCardPlan(evaluated.card.id, requiredPlan);
+                                  handleStoreClick(selectedStore);
+                                }}
+                                className="inline-block px-2 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-700 text-[10px] font-bold rounded-full transition-colors cursor-pointer"
+                                title={`點擊立即切換為「${requiredPlan}」`}
+                              >
+                                ⚡ 切換至「{requiredPlan}」方案
+                              </button>
+                            ) : (evaluated.rewardInfo.selectedPlan || requiredPlan) ? (
+                              <span className="inline-block px-1.5 py-0.5 bg-green-100 text-green-700 text-[10px] font-bold rounded-full">
+                                ✓ {evaluated.rewardInfo.selectedPlan || requiredPlan} 方案
+                              </span>
+                            ) : null}
+                            {paymentMethod !== 'physical' && (
+                              <span className="inline-block px-1.5 py-0 bg-purple-100 text-purple-700 text-[10px] font-bold rounded-full">
+                                {paymentMethod === 'all'
+                                  ? '任意支付'
+                                  : mobilePayments.find(m => m.id === paymentMethod)?.name || paymentMethod}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-xs text-muted-foreground mt-1">{description}</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="p-4 bg-muted rounded-2xl text-center text-sm text-muted-foreground">
+                  您目前沒有適合該店家的信用卡。
+                </div>
+              )}
+
+              {/* 銀行辦卡聯盟行銷推薦 */}
+              {promotedCard && (
+                <div className="pt-1">
+                  <AffiliatePromoBanner recommendation={promotedCard} />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

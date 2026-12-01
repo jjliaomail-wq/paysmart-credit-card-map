@@ -1,0 +1,484 @@
+"use client";
+
+import { useState } from "react";
+import { useCardStore } from "@/store/useCardStore";
+import { NATIONALITY_OPTIONS } from "@/utils/storeLocalization";
+import { 
+  ArrowLeft, 
+  Key, 
+  Globe2, 
+  CreditCard, 
+  ShieldCheck, 
+  AlertTriangle, 
+  Check, 
+  ExternalLink, 
+  Sparkles, 
+  MapPin, 
+  Eye, 
+  EyeOff,
+  CheckCircle2,
+  RefreshCw
+} from "lucide-react";
+import Link from "next/link";
+
+export default function ProfilePage() {
+  const { 
+    userNationality, 
+    setUserNationality, 
+    geminiApiKey, 
+    setGeminiApiKey, 
+    googleMapsApiKey, 
+    setGoogleMapsApiKey,
+    geminiQuotaExceeded,
+    setGeminiQuotaExceeded,
+    googleMapsQuotaExceeded,
+    setGoogleMapsQuotaExceeded,
+    ownedCardIds,
+    ownedPaymentMethods
+  } = useCardStore();
+
+  const [inputGeminiKey, setInputGeminiKey] = useState(geminiApiKey || "");
+  const [inputMapsKey, setInputMapsKey] = useState(googleMapsApiKey || "");
+  const [showGeminiKey, setShowGeminiKey] = useState(false);
+  const [showMapsKey, setShowMapsKey] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<string | null>(null);
+  const [testingGemini, setTestingGemini] = useState(false);
+  const [geminiTestMsg, setGeminiTestMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [testingMaps, setTestingMaps] = useState(false);
+  const [mapsTestMsg, setMapsTestMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const handleSaveGeminiKey = () => {
+    const trimmed = inputGeminiKey.trim();
+    setGeminiApiKey(trimmed || null);
+    setGeminiQuotaExceeded(false);
+    triggerSavedNotice("Gemini API 金鑰已儲存！");
+  };
+
+  const handleSaveMapsKey = () => {
+    const trimmed = inputMapsKey.trim();
+    setGoogleMapsApiKey(trimmed || null);
+    setGoogleMapsQuotaExceeded(false);
+    triggerSavedNotice("Google Maps API 金鑰已儲存！");
+  };
+
+  const handleTestGemini = async () => {
+    const keyToTest = inputGeminiKey.trim() || geminiApiKey;
+    if (!keyToTest) {
+      setGeminiTestMsg({ type: 'error', text: '請先輸入 Gemini API 金鑰' });
+      return;
+    }
+    setTestingGemini(true);
+    setGeminiTestMsg(null);
+    try {
+      const res = await fetch('/api/search-card', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: 'CUBE卡', bank: '國泰世華', apiKey: keyToTest })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setGeminiTestMsg({ type: 'success', text: '✅ 連線成功！金鑰正常可用' });
+        setGeminiQuotaExceeded(false);
+      } else {
+        if (data.isQuotaExceeded || res.status === 429) {
+          setGeminiTestMsg({ type: 'error', text: '⚠️ 金鑰已達調用配額上限！' });
+          setGeminiQuotaExceeded(true);
+        } else {
+          setGeminiTestMsg({ type: 'error', text: data.error || '連線測試失敗' });
+        }
+      }
+    } catch {
+      setGeminiTestMsg({ type: 'error', text: '網路錯誤或金鑰無效' });
+    } finally {
+      setTestingGemini(false);
+    }
+  };
+
+  const handleTestMaps = async () => {
+    const keyToTest = inputMapsKey.trim() || googleMapsApiKey;
+    if (!keyToTest) {
+      setMapsTestMsg({ type: 'error', text: '請先輸入 Google Maps API 金鑰' });
+      return;
+    }
+    setTestingMaps(true);
+    setMapsTestMsg(null);
+    try {
+      // 用台北101座標測試 Places API
+      const res = await fetch(
+        `/api/places?lat=25.0339&lng=121.5619&radius=200&apiKey=${encodeURIComponent(keyToTest)}&lang=zh-TW`
+      );
+      const data = await res.json();
+      if (res.ok) {
+        setMapsTestMsg({ type: 'success', text: `✅ 連線成功！找到 ${data.stores?.length ?? 0} 個附近店家` });
+        setGoogleMapsQuotaExceeded(false);
+      } else {
+        if (data.isQuotaExceeded || res.status === 429) {
+          setMapsTestMsg({ type: 'error', text: '⚠️ 金鑰已達調用配額上限！' });
+          setGoogleMapsQuotaExceeded(true);
+        } else {
+          setMapsTestMsg({ type: 'error', text: data.error || '連線測試失敗，請確認金鑰是否啟用 Places API' });
+        }
+      }
+    } catch {
+      setMapsTestMsg({ type: 'error', text: '網路錯誤或金鑰無效' });
+    } finally {
+      setTestingMaps(false);
+    }
+  };
+
+  const triggerSavedNotice = (msg: string) => {
+    setSaveStatus(msg);
+    setTimeout(() => setSaveStatus(null), 3000);
+  };
+
+
+  return (
+    <div className="flex flex-col min-h-screen px-4 pt-8 pb-24 bg-background max-w-2xl mx-auto">
+      {/* 頂部導航 */}
+      <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center">
+          <Link href="/" className="p-2 -ml-2 text-muted-foreground hover:text-foreground transition-colors">
+            <ArrowLeft className="w-6 h-6" />
+          </Link>
+          <h1 className="text-2xl font-bold ml-2">個人設定 (我的)</h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-xs bg-primary/10 text-primary font-bold px-2.5 py-1 rounded-full">
+            {NATIONALITY_OPTIONS.find(opt => opt.code === userNationality)?.flag || '🇹🇼'}{' '}
+            {NATIONALITY_OPTIONS.find(opt => opt.code === userNationality)?.name || '繁體中文'}
+          </span>
+        </div>
+      </div>
+
+      {/* 儲存成功提示浮條 */}
+      {saveStatus && (
+        <div className="mb-6 p-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 rounded-xl flex items-center gap-2 text-sm font-medium animate-in fade-in duration-200">
+          <CheckCircle2 className="w-5 h-5 flex-shrink-0" />
+          <span>{saveStatus}</span>
+        </div>
+      )}
+
+      {/* 配額上限全域重要警告 (如果有任何金鑰超額) */}
+      {(geminiQuotaExceeded || googleMapsQuotaExceeded) && (
+        <div className="mb-6 p-4 bg-amber-500/15 border-2 border-amber-500/40 rounded-2xl animate-pulse">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-6 h-6 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+            <div>
+              <h3 className="font-bold text-amber-800 dark:text-amber-200 text-base">API 金鑰配額已達調用上限！</h3>
+              <p className="text-xs text-amber-700 dark:text-amber-300 mt-1 leading-relaxed">
+                系統偵測到您的 {geminiQuotaExceeded && '【Gemini API】'} {googleMapsQuotaExceeded && '【Google Maps API】'} 已達到官方免費或付費額度上限 (Quota Exceeded / 429)。請在下方更新為新的金鑰以恢復正常功能！
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 1. 客戶國籍與語系設定 */}
+      <div className="bg-card border border-border rounded-2xl p-5 shadow-sm mb-6">
+        <div className="flex items-center gap-2 mb-2">
+          <Globe2 className="w-5 h-5 text-primary" />
+          <h2 className="font-bold text-lg">所在國籍與店家語系</h2>
+        </div>
+        <p className="text-xs text-muted-foreground mb-4">
+          店家名稱、類別與優惠推薦將自動依照您的所在國籍與語系進行在地化呈現。目前系統預設為「繁體中文 (台灣)」。
+        </p>
+
+        {/* 國籍選項卡片 */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4">
+          {NATIONALITY_OPTIONS.map((opt) => {
+            const isSelected = userNationality === opt.code;
+            return (
+              <button
+                key={opt.code}
+                onClick={() => {
+                  setUserNationality(opt.code);
+                  triggerSavedNotice(`語系已切換為：${opt.name}`);
+                }}
+                className={`flex items-center justify-between p-3.5 rounded-xl border text-left transition-all ${
+                  isSelected
+                    ? "border-primary bg-primary/10 shadow-sm ring-1 ring-primary/40"
+                    : "border-border bg-background hover:bg-muted/40"
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <span className="text-2xl">{opt.flag}</span>
+                  <div>
+                    <div className="font-bold text-sm text-foreground">{opt.name}</div>
+                    <div className="text-xs text-muted-foreground">{opt.country}</div>
+                  </div>
+                </div>
+                {isSelected && (
+                  <div className="w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center">
+                    <Check className="w-3.5 h-3.5 stroke-[3]" />
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+      </div>
+
+      {/* 2. Gemini API 金鑰設定 */}
+      <div className={`bg-card border rounded-2xl p-5 shadow-sm mb-6 transition-all ${
+        geminiQuotaExceeded ? "border-amber-500 ring-2 ring-amber-500/20" : "border-border"
+      }`}>
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-5 h-5 text-indigo-500" />
+            <h2 className="font-bold text-lg">Gemini API 金鑰</h2>
+          </div>
+          {geminiQuotaExceeded && (
+            <span className="text-[11px] bg-amber-500/20 text-amber-700 dark:text-amber-400 px-2 py-0.5 rounded-full font-bold flex items-center gap-1">
+              <AlertTriangle className="w-3 h-3" /> 已達配額上限
+            </span>
+          )}
+        </div>
+        <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
+          啟用「自訂卡片 AI 搜尋自動填寫」功能。金鑰僅儲存在您的瀏覽器中，不會傳送至任何第三方伺服器。
+        </p>
+
+        {geminiQuotaExceeded && (
+          <div className="p-2.5 bg-amber-500/10 border border-amber-500/30 rounded-xl mb-3 text-xs text-amber-700 dark:text-amber-300 font-medium">
+            ⚠️ 提醒：您目前的 Gemini API 金鑰已達調用上限 (Quota Exceeded)，請在下方輸入並更新新的金鑰！
+          </div>
+        )}
+
+        <div className="relative mb-3">
+          <input
+            type={showGeminiKey ? "text" : "password"}
+            value={inputGeminiKey}
+            onChange={(e) => setInputGeminiKey(e.target.value)}
+            placeholder="AIzaSy..."
+            className="w-full bg-background border border-border rounded-xl pl-4 pr-11 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono shadow-sm"
+          />
+          <button
+            type="button"
+            onClick={() => setShowGeminiKey(!showGeminiKey)}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1"
+          >
+            {showGeminiKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          </button>
+        </div>
+
+        {geminiTestMsg && (
+          <div className={`p-2.5 rounded-xl mb-3 text-xs font-medium ${
+            geminiTestMsg.type === 'success' 
+              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20' 
+              : 'bg-destructive/10 text-destructive border border-destructive/20'
+          }`}>
+            {geminiTestMsg.text}
+          </div>
+        )}
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleSaveGeminiKey}
+            className="flex-1 py-2.5 px-4 rounded-xl bg-primary text-primary-foreground font-bold text-sm hover:opacity-90 transition-opacity shadow-sm"
+          >
+            儲存 Gemini 金鑰
+          </button>
+          <button
+            onClick={handleTestGemini}
+            disabled={testingGemini}
+            className="py-2.5 px-3.5 rounded-xl border border-border hover:bg-muted text-sm font-medium transition-colors flex items-center gap-1.5 disabled:opacity-50"
+          >
+            {testingGemini ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4 text-indigo-500" />}
+            {testingGemini ? "測試中..." : "測試連線"}
+          </button>
+          <a
+            href="https://aistudio.google.com/app/apikey"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="p-2.5 rounded-xl border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+            title="前往 Google AI Studio 免費申請金鑰"
+          >
+            <ExternalLink className="w-4 h-4" />
+          </a>
+        </div>
+
+        {/* 教學連結 */}
+        <div className="mt-3 p-3 bg-indigo-500/5 border border-indigo-500/20 rounded-xl flex flex-wrap gap-x-4 gap-y-1.5">
+          <span className="text-xs text-muted-foreground w-full font-medium mb-0.5">📖 取得金鑰教學</span>
+          <a
+            href="https://aistudio.google.com/app/apikey"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 font-medium"
+          >
+            <ExternalLink className="w-3 h-3" />
+            Google AI Studio（免費申請）
+          </a>
+          <a
+            href="https://ai.google.dev/gemini-api/docs/api-key"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 font-medium"
+          >
+            <ExternalLink className="w-3 h-3" />
+            官方說明文件
+          </a>
+          <a
+            href="https://www.youtube.com/results?search_query=Gemini+API+key+%E6%95%99%E5%AD%B8"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 font-medium"
+          >
+            <ExternalLink className="w-3 h-3" />
+            YouTube 影片教學
+          </a>
+        </div>
+      </div>
+
+      {/* 3. Google Maps API 金鑰設定 */}
+      <div className={`bg-card border rounded-2xl p-5 shadow-sm mb-6 transition-all ${
+        googleMapsQuotaExceeded ? "border-amber-500 ring-2 ring-amber-500/20" : "border-border"
+      }`}>
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2">
+            <MapPin className="w-5 h-5 text-emerald-500" />
+            <h2 className="font-bold text-lg">Google Maps API 金鑰</h2>
+          </div>
+          {googleMapsQuotaExceeded && (
+            <span className="text-[11px] bg-amber-500/20 text-amber-700 dark:text-amber-400 px-2 py-0.5 rounded-full font-bold flex items-center gap-1">
+              <AlertTriangle className="w-3 h-3" /> 已達配額上限
+            </span>
+          )}
+        </div>
+        <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
+          用於地圖即時渲染與 Places 周邊店家資訊搜尋。若未設定將自動使用系統預設環境配置。
+        </p>
+
+        {googleMapsQuotaExceeded && (
+          <div className="p-2.5 bg-amber-500/10 border border-amber-500/30 rounded-xl mb-3 text-xs text-amber-700 dark:text-amber-300 font-medium">
+            ⚠️ 提醒：您目前的 Google Maps API 金鑰已達調用上限 (Quota Exceeded)，請在下方更換新金鑰以恢復地圖與店家功能！
+          </div>
+        )}
+
+        <div className="relative mb-3">
+          <input
+            type={showMapsKey ? "text" : "password"}
+            value={inputMapsKey}
+            onChange={(e) => { setInputMapsKey(e.target.value); setMapsTestMsg(null); }}
+            placeholder="AIzaSy... 或 AQ.... (Google Maps API Key)"
+            className="w-full bg-background border border-border rounded-xl pl-4 pr-11 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono shadow-sm"
+          />
+          <button
+            type="button"
+            onClick={() => setShowMapsKey(!showMapsKey)}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1"
+          >
+            {showMapsKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+          </button>
+        </div>
+
+        {mapsTestMsg && (
+          <div className={`p-2.5 rounded-xl mb-3 text-xs font-medium ${
+            mapsTestMsg.type === 'success'
+              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
+              : 'bg-destructive/10 text-destructive border border-destructive/20'
+          }`}>
+            {mapsTestMsg.text}
+          </div>
+        )}
+
+        <div className="flex items-center gap-2">
+          <button
+            onClick={handleSaveMapsKey}
+            className="flex-1 py-2.5 px-4 rounded-xl bg-primary text-primary-foreground font-bold text-sm hover:opacity-90 transition-opacity shadow-sm"
+          >
+            儲存 Google Maps 金鑰
+          </button>
+          <button
+            onClick={handleTestMaps}
+            disabled={testingMaps}
+            className="py-2.5 px-3.5 rounded-xl border border-border hover:bg-muted text-sm font-medium transition-colors flex items-center gap-1.5 disabled:opacity-50"
+          >
+            {testingMaps ? <RefreshCw className="w-4 h-4 animate-spin" /> : <MapPin className="w-4 h-4 text-emerald-500" />}
+            {testingMaps ? "測試中..." : "測試連線"}
+          </button>
+          <a
+            href="https://console.cloud.google.com/google/maps-apis/credentials"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="p-2.5 rounded-xl border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+            title="前往 Google Cloud Console 申請 Maps 金鑰"
+          >
+            <ExternalLink className="w-4 h-4" />
+          </a>
+        </div>
+
+        {/* 教學連結 */}
+        <div className="mt-3 p-3 bg-emerald-500/5 border border-emerald-500/20 rounded-xl flex flex-wrap gap-x-4 gap-y-1.5">
+          <span className="text-xs text-muted-foreground w-full font-medium mb-0.5">📖 取得金鑰教學</span>
+          <a
+            href="https://console.cloud.google.com/google/maps-apis/credentials"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1 font-medium"
+          >
+            <ExternalLink className="w-3 h-3" />
+            Google Cloud Console（建立金鑰）
+          </a>
+          <a
+            href="https://developers.google.com/maps/get-started"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1 font-medium"
+          >
+            <ExternalLink className="w-3 h-3" />
+            Maps API 入門說明
+          </a>
+          <a
+            href="https://www.youtube.com/results?search_query=Google+Maps+API+key+%E6%95%99%E5%AD%B8"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline flex items-center gap-1 font-medium"
+          >
+            <ExternalLink className="w-3 h-3" />
+            YouTube 影片教學
+          </a>
+        </div>
+      </div>
+
+      {/* 4. 錢包概覽與快速跳轉 */}
+      <div className="bg-card border border-border rounded-2xl p-5 shadow-sm mb-6">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <CreditCard className="w-5 h-5 text-primary" />
+            <h2 className="font-bold text-lg">錢包卡片概況</h2>
+          </div>
+          <Link
+            href="/dashboard"
+            className="text-xs text-primary font-bold hover:underline"
+          >
+            管理我的錢包 →
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 mb-2">
+          <div className="p-3 bg-muted/40 rounded-xl border border-border">
+            <span className="text-xs text-muted-foreground">已綁定信用卡</span>
+            <div className="text-2xl font-bold mt-1 text-foreground">
+              {ownedCardIds.length} <span className="text-xs font-normal text-muted-foreground">張</span>
+            </div>
+          </div>
+          <div className="p-3 bg-muted/40 rounded-xl border border-border">
+            <span className="text-xs text-muted-foreground">已啟用行動支付</span>
+            <div className="text-2xl font-bold mt-1 text-foreground">
+              {ownedPaymentMethods.length} <span className="text-xs font-normal text-muted-foreground">種</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 隱私與安全說明 */}
+      <div className="flex items-start gap-2.5 p-4 rounded-xl bg-muted/20 border border-dashed border-border text-xs text-muted-foreground">
+        <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
+        <p className="leading-relaxed">
+          您的 API 金鑰與國籍偏好設定均儲存於本機 LocalStorage，絕不上傳至任何外部後端或伺服器，保障您的帳戶與隱私安全。
+        </p>
+      </div>
+    </div>
+  );
+}

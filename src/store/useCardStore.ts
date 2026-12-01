@@ -1,0 +1,464 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { PaymentMethod, CreditCard, CardReward, mockCards } from '@/data/mockData';
+import { createClient } from '@/lib/supabase/client';
+
+export interface CustomCard extends CreditCard {
+  selectedPlan?: string;
+  accountLevel?: 'level1' | 'level2'; // 帳戶扣繳等級 (例如台新 Richart Level 1 vs Level 2)
+}
+
+interface LocationHistory {
+  lat: number;
+  lng: number;
+  timestamp: number;
+}
+
+export interface ExploredStore {
+  id: string;
+  name: string;
+  category: string;
+  exploredAt: number;
+}
+
+export interface StoreFeedback {
+  type: 'up' | 'down';
+  reason?: string; // 如：'不可用信用卡' | '沒有回饋' | '系統失誤' | '其他原因'
+  detail?: string;
+  createdAt: number;
+}
+
+interface CardStore {
+  ownedCardIds: string[];
+  ownedPaymentMethods: PaymentMethod[];
+  customCards: Record<string, CustomCard>;
+  locationHistory: LocationHistory[];
+  currentLocation: { lat: number; lng: number } | null;
+  geminiApiKey: string | null;
+  googleMapsApiKey: string | null;
+  userNationality: string;
+  geminiQuotaExceeded: boolean;
+  googleMapsQuotaExceeded: boolean;
+  exploredStores: ExploredStore[];
+  pendingStoreId: string | null;
+  strategyMode: 'amount' | 'uncapped' | 'max_rate';
+  spendAmount: number;
+
+  // 聯盟行銷與推廣卡片 (Supabase 雲端動態同步)
+  promotedCards: CreditCard[];
+  paymentAffiliates: Record<string, unknown>[];
+  isPromotedLoading: boolean;
+  fetchPromotedCards: () => Promise<void>;
+
+  // 使用次數與反饋統計
+  pageViewCount: number; // 累計瀏覽次數
+  usageCount: number;    // 累計使用次數 (精算、模式切換、店家搜尋)
+  feedbackMap: Record<string, StoreFeedback>; // 店家反饋 (讚/倒讚與原因)
+
+  recordPageView: () => void;
+  recordUsage: () => void;
+  setStoreFeedback: (storeId: string, type: 'up' | 'down', reason?: string, detail?: string) => void;
+  clearStoreFeedback: (storeId: string) => void;
+
+  toggleCard: (cardId: string) => void;
+  togglePaymentMethod: (methodId: PaymentMethod) => void;
+  addLocation: (lat: number, lng: number) => void;
+  setCurrentLocation: (lat: number, lng: number) => void;
+  setGeminiApiKey: (key: string | null) => void;
+  setGoogleMapsApiKey: (key: string | null) => void;
+  setUserNationality: (nationality: string) => void;
+  setGeminiQuotaExceeded: (exceeded: boolean) => void;
+  setGoogleMapsQuotaExceeded: (exceeded: boolean) => void;
+  markStoreExplored: (store: Omit<ExploredStore, 'exploredAt'>) => void;
+  clearExploredStores: () => void;
+  setPendingStoreId: (id: string | null) => void;
+  setStrategyMode: (mode: 'amount' | 'uncapped' | 'max_rate') => void;
+  setSpendAmount: (amount: number) => void;
+
+  // Customization actions
+  updateCardDetails: (cardId: string, updates: Partial<CustomCard>) => void;
+  updateCardBaseRates: (cardId: string, baseRate: number, overseasBaseRate: number) => void;
+  updateCardReward: (cardId: string, rewardId: string, updates: Partial<CardReward>) => void;
+  addCardReward: (cardId: string, reward: CardReward) => void;
+  deleteCardReward: (cardId: string, rewardId: string) => void;
+  updateCardPlan: (cardId: string, plan: string) => void;
+  updateCardAccountLevel: (cardId: string, level: 'level1' | 'level2') => void;
+  getCardData: (cardId: string) => CustomCard | undefined;
+
+  addNewCard: (card: Omit<CustomCard, 'id'>) => string;
+  deleteCard: (cardId: string) => void;
+}
+
+export const useCardStore = create<CardStore>()(
+  persist(
+    (set, get) => ({
+      ownedCardIds: [],
+      ownedPaymentMethods: ['physical'],
+      customCards: {},
+      locationHistory: [],
+      currentLocation: null,
+      geminiApiKey: null,
+      googleMapsApiKey: null,
+      userNationality: 'zh-TW',
+      geminiQuotaExceeded: false,
+      googleMapsQuotaExceeded: false,
+      exploredStores: [],
+      pendingStoreId: null,
+      strategyMode: 'amount',
+      spendAmount: 500,
+
+      feedbackMap: {},
+      pageViewCount: 1,
+      usageCount: 0,
+
+      // 聯盟推廣卡預設以本地 mockCards 為初始 fallback
+      promotedCards: mockCards
+        .filter((c) => c.isPromoted)
+        .sort((a, b) => (b.priorityWeight ?? 0) - (a.priorityWeight ?? 0)),
+      paymentAffiliates: [],
+      isPromotedLoading: false,
+
+      fetchPromotedCards: async () => {
+        try {
+          const supabase = createClient();
+          if (!supabase) {
+            // 未設定 Supabase 或格式無效：靜默使用本地 mock 推廣資料
+            set({
+              promotedCards: mockCards
+                .filter((c) => c.isPromoted)
+                .sort((a, b) => (b.priorityWeight ?? 0) - (a.priorityWeight ?? 0)),
+            });
+            return;
+          }
+
+          set({ isPromotedLoading: true });
+
+          // 1. 讀取 promoted_cards 中 is_active = true 的推廣清單，按 priority_weight 高至低排序
+          const { data, error } = await supabase
+            .from('promoted_cards')
+            .select('*')
+            .eq('is_active', true)
+            .order('priority_weight', { ascending: false });
+
+          if (error || !data || data.length === 0) {
+            set({
+              promotedCards: mockCards
+                .filter((c) => c.isPromoted)
+                .sort((a, b) => (b.priorityWeight ?? 0) - (a.priorityWeight ?? 0)),
+              isPromotedLoading: false,
+            });
+            return;
+          }
+
+          // 2. 將 Supabase 資料列轉換並與本地權益安全結合為 CreditCard
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const mappedCards: CreditCard[] = data.map((row: Record<string, any>) => {
+            const cardId = row.card_id || row.id;
+            const baseMock = mockCards.find((c) => c.id === cardId);
+
+            return {
+              id: cardId,
+              name: row.name || baseMock?.name || '精選推薦卡',
+              bank: row.bank || baseMock?.bank || '合作銀行',
+              imageUrl: row.image_url || row.imageUrl || baseMock?.imageUrl || '/cards/cube.png',
+              baseRate: Number(row.base_rate ?? row.baseRate ?? baseMock?.baseRate ?? 1.0),
+              overseasBaseRate: Number(row.overseas_base_rate ?? row.overseasBaseRate ?? baseMock?.overseasBaseRate ?? 1.0),
+              plans: row.plans || baseMock?.plans,
+              planDetails: row.plan_details || row.planDetails || baseMock?.planDetails,
+              rewards:
+                row.rewards && Array.isArray(row.rewards) && row.rewards.length > 0
+                  ? row.rewards
+                  : baseMock?.rewards || [],
+              excludedBaseStoreIds:
+                row.excluded_base_store_ids || row.excludedBaseStoreIds || baseMock?.excludedBaseStoreIds,
+              officialUrl: row.official_url || row.officialUrl || baseMock?.officialUrl,
+              affiliateUrl: row.affiliate_url || row.affiliateUrl || baseMock?.affiliateUrl,
+              isPromoted: true,
+              promoHighlight: row.promo_highlight || row.promoHighlight || baseMock?.promoHighlight,
+              priorityWeight: Number(row.priority_weight ?? row.priorityWeight ?? 0),
+            };
+          });
+
+          // 3. 嘗試同步 payment_affiliates 表
+          try {
+            const { data: payData } = await supabase
+              .from('payment_affiliates')
+              .select('*')
+              .eq('is_active', true)
+              .order('priority_weight', { ascending: false });
+            if (payData && payData.length > 0) {
+              set({ paymentAffiliates: payData });
+            }
+          } catch {
+            // 靜默略過可選表
+          }
+
+          set({
+            promotedCards: mappedCards,
+            isPromotedLoading: false,
+          });
+        } catch {
+          // 斷網或意外時靜默 fallback，不報錯彈窗
+          set({
+            promotedCards: mockCards
+              .filter((c) => c.isPromoted)
+              .sort((a, b) => (b.priorityWeight ?? 0) - (a.priorityWeight ?? 0)),
+            isPromotedLoading: false,
+          });
+        }
+      },
+
+      recordPageView: () => set((state) => ({ pageViewCount: (state.pageViewCount || 0) + 1 })),
+      recordUsage: () => set((state) => ({ usageCount: (state.usageCount || 0) + 1 })),
+      setStoreFeedback: (storeId, type, reason, detail) => set((state) => ({
+        usageCount: (state.usageCount || 0) + 1,
+        feedbackMap: {
+          ...state.feedbackMap,
+          [storeId]: {
+            type,
+            reason,
+            detail,
+            createdAt: Date.now(),
+          }
+        }
+      })),
+      clearStoreFeedback: (storeId) => set((state) => {
+        const newFeedbackMap = { ...state.feedbackMap };
+        delete newFeedbackMap[storeId];
+        return { feedbackMap: newFeedbackMap };
+      }),
+
+      setStrategyMode: (mode) => set((state) => ({ strategyMode: mode, usageCount: (state.usageCount || 0) + 1 })),
+      setSpendAmount: (amount) => set((state) => ({ spendAmount: amount, usageCount: (state.usageCount || 0) + 1 })),
+      setGeminiApiKey: (key) => set({ geminiApiKey: key, geminiQuotaExceeded: false }),
+      setGoogleMapsApiKey: (key) => set({ googleMapsApiKey: key, googleMapsQuotaExceeded: false }),
+      setUserNationality: (nationality) => set({ userNationality: nationality }),
+      setGeminiQuotaExceeded: (exceeded) => set({ geminiQuotaExceeded: exceeded }),
+      setGoogleMapsQuotaExceeded: (exceeded) => set({ googleMapsQuotaExceeded: exceeded }),
+      toggleCard: (cardId) => set((state) => {
+        const isOwned = state.ownedCardIds.includes(cardId);
+
+        const newCustomCards = { ...state.customCards };
+        // If turning on and not in customCards, initialize from mockData
+        if (!isOwned && !newCustomCards[cardId]) {
+          const defaultCard = mockCards.find(c => c.id === cardId);
+          if (defaultCard) {
+            newCustomCards[cardId] = JSON.parse(JSON.stringify(defaultCard));
+            if (defaultCard.plans && defaultCard.plans.length > 0 && !newCustomCards[cardId].selectedPlan) {
+              newCustomCards[cardId].selectedPlan = defaultCard.plans[0];
+            }
+          }
+        }
+
+        return {
+          ownedCardIds: isOwned
+            ? state.ownedCardIds.filter((id) => id !== cardId)
+            : [...state.ownedCardIds, cardId],
+          customCards: newCustomCards
+        };
+      }),
+
+      togglePaymentMethod: (methodId) => set((state) => {
+        if (state.ownedPaymentMethods.includes(methodId)) {
+          return { ownedPaymentMethods: state.ownedPaymentMethods.filter((id) => id !== methodId) };
+        } else {
+          return { ownedPaymentMethods: [...state.ownedPaymentMethods, methodId] };
+        }
+      }),
+
+      addLocation: (lat, lng) => set((state) => ({
+        locationHistory: [...state.locationHistory, { lat, lng, timestamp: Date.now() }],
+      })),
+
+      setCurrentLocation: (lat, lng) => set({ currentLocation: { lat, lng } }),
+
+      markStoreExplored: (store) => set((state) => {
+        const already = state.exploredStores.some(s => s.id === store.id);
+        if (already) return state; // 避免重複紀錄
+        return {
+          exploredStores: [
+            { ...store, exploredAt: Date.now() },
+            ...state.exploredStores,
+          ].slice(0, 50) // 最多保留 50 筆
+        };
+      }),
+
+      clearExploredStores: () => set({ exploredStores: [] }),
+
+      setPendingStoreId: (id) => set({ pendingStoreId: id }),
+
+      updateCardDetails: (cardId, updates) => set((state) => {
+        const card = state.customCards[cardId];
+        if (!card) {
+          // If editing a mock card's details, copy it first
+          const mockCard = mockCards.find(c => c.id === cardId);
+          if (!mockCard) return state;
+          return {
+            customCards: {
+              ...state.customCards,
+              [cardId]: { ...mockCard, ...updates }
+            }
+          };
+        }
+        return {
+          customCards: {
+            ...state.customCards,
+            [cardId]: { ...card, ...updates }
+          }
+        };
+      }),
+
+      updateCardBaseRates: (cardId, baseRate, overseasBaseRate) => set((state) => {
+        const card = state.customCards[cardId];
+        if (!card) return state;
+        return {
+          customCards: {
+            ...state.customCards,
+            [cardId]: { ...card, baseRate, overseasBaseRate }
+          }
+        };
+      }),
+
+      updateCardReward: (cardId, rewardId, updates) => set((state) => {
+        const card = state.customCards[cardId];
+        if (!card) return state;
+        return {
+          customCards: {
+            ...state.customCards,
+            [cardId]: {
+              ...card,
+              rewards: card.rewards.map(r => r.id === rewardId ? { ...r, ...updates } : r)
+            }
+          }
+        };
+      }),
+
+      addCardReward: (cardId, reward) => set((state) => {
+        const card = state.customCards[cardId];
+        if (!card) return state;
+        return {
+          customCards: {
+            ...state.customCards,
+            [cardId]: {
+              ...card,
+              rewards: [...card.rewards, reward]
+            }
+          }
+        };
+      }),
+
+      deleteCardReward: (cardId, rewardId) => set((state) => {
+        const card = state.customCards[cardId];
+        if (!card) return state;
+        return {
+          customCards: {
+            ...state.customCards,
+            [cardId]: {
+              ...card,
+              rewards: card.rewards.filter(r => r.id !== rewardId)
+            }
+          }
+        };
+      }),
+
+      updateCardPlan: (cardId, plan) => set((state) => {
+        const mock = mockCards.find(c => c.id === cardId);
+        const card = state.customCards[cardId] || mock;
+        if (!card) return state;
+        const ownedCardIds = state.ownedCardIds.includes(cardId)
+          ? state.ownedCardIds
+          : [...state.ownedCardIds, cardId];
+        const userCustomRewards = (card.rewards || []).filter(r => r.id && r.id.startsWith('custom_'));
+        return {
+          ownedCardIds,
+          customCards: {
+            ...state.customCards,
+            [cardId]: {
+              ...card,
+              ...(mock ? {
+                plans: mock.plans,
+                planDetails: mock.planDetails,
+                officialUrl: mock.officialUrl,
+                rewards: [...mock.rewards, ...userCustomRewards]
+              } : {}),
+              selectedPlan: plan
+            }
+          }
+        };
+      }),
+
+      updateCardAccountLevel: (cardId, level) => set((state) => {
+        const mock = mockCards.find(c => c.id === cardId);
+        const card = state.customCards[cardId] || mock;
+        if (!card) return state;
+        const ownedCardIds = state.ownedCardIds.includes(cardId)
+          ? state.ownedCardIds
+          : [...state.ownedCardIds, cardId];
+        const userCustomRewards = (card.rewards || []).filter(r => r.id && r.id.startsWith('custom_'));
+        return {
+          ownedCardIds,
+          customCards: {
+            ...state.customCards,
+            [cardId]: {
+              ...card,
+              ...(mock ? {
+                plans: mock.plans,
+                planDetails: mock.planDetails,
+                officialUrl: mock.officialUrl,
+                rewards: [...mock.rewards, ...userCustomRewards]
+              } : {}),
+              accountLevel: level
+            }
+          }
+        };
+      }),
+
+      getCardData: (cardId) => {
+        const state = get();
+        const mock = mockCards.find(c => c.id === cardId);
+        const custom = state.customCards[cardId];
+        if (mock && custom) {
+          const userCustomRewards = (custom.rewards || []).filter(r => r.id && r.id.startsWith('custom_'));
+          return {
+            ...mock,
+            ...custom,
+            plans: mock.plans,
+            planDetails: mock.planDetails,
+            officialUrl: mock.officialUrl,
+            rewards: [...mock.rewards, ...userCustomRewards],
+            selectedPlan: custom.selectedPlan || (mock.plans && mock.plans.length > 0 ? mock.plans[0] : undefined),
+            accountLevel: custom.accountLevel || 'level2',
+          };
+        }
+        if (custom) return custom;
+        return mock;
+      },
+
+      addNewCard: (card) => {
+        const id = `custom_${Date.now()}`;
+        set((state) => ({
+          customCards: {
+            ...state.customCards,
+            [id]: { ...card, id }
+          },
+          ownedCardIds: [...state.ownedCardIds, id]
+        }));
+        return id;
+      },
+
+      deleteCard: (cardId) => {
+        set((state) => {
+          const newCustomCards = { ...state.customCards };
+          delete newCustomCards[cardId];
+          return {
+            customCards: newCustomCards,
+            ownedCardIds: state.ownedCardIds.filter(id => id !== cardId)
+          };
+        });
+      }
+    }),
+    {
+      name: 'card-store',
+    }
+  )
+);

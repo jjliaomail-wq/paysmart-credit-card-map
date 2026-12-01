@@ -1,0 +1,624 @@
+"use client";
+
+import { useState } from "react";
+import { useCardStore } from "@/store/useCardStore";
+import { mockCards, mobilePayments, CreditCard, CardReward, PaymentMethod } from "@/data/mockData";
+import { getMergedCards } from "@/utils/cardUtils";
+import { CardPlanComparison } from "@/components/features/CardPlanComparison";
+import {
+  CheckCircle2, ArrowLeft, Settings, Smartphone, ChevronDown, ChevronUp,
+  Search, X, Loader2, Sparkles, AlertTriangle, Plus, Wallet,
+  CreditCard as CreditCardIcon, Trash2, ChevronRight, Check
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+
+const TAIWAN_BANKS = [
+  "中國信託", "國泰世華", "玉山銀行", "台北富邦", "台新銀行",
+  "聯邦銀行", "星展銀行", "永豐銀行", "第一銀行", "兆豐銀行",
+  "華南銀行", "彰化銀行", "花旗銀行", "上海商銀", "遠東商銀",
+  "自訂銀行"
+];
+
+interface AICardPreview {
+  name: string;
+  bank: string;
+  imageUrl: string;
+  baseRate: number;
+  overseasBaseRate: number;
+  plans?: string[];
+  rewards: Array<{
+    storeId: string;
+    paymentMethod: string;
+    extraRate: number;
+    description: string;
+    isLoginRequired: boolean;
+  }>;
+}
+
+export default function DashboardPage() {
+  const {
+    ownedCardIds,
+    toggleCard,
+    ownedPaymentMethods,
+    togglePaymentMethod,
+    customCards,
+    addNewCard,
+    deleteCard,
+    geminiApiKey,
+    geminiQuotaExceeded,
+    setGeminiQuotaExceeded,
+    googleMapsQuotaExceeded,
+  } = useCardStore();
+  const router = useRouter();
+
+  // Manual add state
+  const [expandedBank, setExpandedBank] = useState<string | null>(null);
+  const [addingBank, setAddingBank] = useState<string | null>(null);
+  const [newCardName, setNewCardName] = useState("");
+  const [isManualSearchingAI, setIsManualSearchingAI] = useState(false);
+
+  // AI smart search state
+  const [aiQuery, setAiQuery] = useState("");
+  const [isAiSearching, setIsAiSearching] = useState(false);
+  const [aiPreview, setAiPreview] = useState<AICardPreview | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
+
+  // Section collapse
+  const [showAddSection, setShowAddSection] = useState(false);
+
+  // Combine mock cards and custom cards
+  const allCards = getMergedCards(mockCards, customCards);
+
+  const ownedCards = ownedCardIds.map((id) => allCards.find((c) => c.id === id)).filter(Boolean) as (CreditCard & { selectedPlan?: string })[];
+
+  // ── AI 智慧搜尋 ──────────────────────────────────────────────
+  const handleAISearch = async () => {
+    const q = aiQuery.trim();
+    if (!q) return;
+    setIsAiSearching(true);
+    setAiPreview(null);
+    setAiError(null);
+    try {
+      // 嘗試從查詢中提取銀行名稱
+      const guessedBank = TAIWAN_BANKS.find((b) => q.includes(b)) || "不限銀行";
+      const res = await fetch("/api/search-card", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: q, bank: guessedBank, apiKey: geminiApiKey }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (data.isQuotaExceeded || res.status === 429) setGeminiQuotaExceeded(true);
+        setAiError(data.error || "AI 搜尋失敗，請稍後再試");
+        return;
+      }
+      setAiPreview(data);
+    } catch {
+      setAiError("網路錯誤，請稍後再試");
+    } finally {
+      setIsAiSearching(false);
+    }
+  };
+
+  const handleAIConfirmAdd = () => {
+    if (!aiPreview) return;
+    const id = addNewCard({
+      name: aiPreview.name,
+      bank: aiPreview.bank,
+      imageUrl: aiPreview.imageUrl || "https://images.unsplash.com/photo-1563013544-824eae8a5946?w=400&q=80",
+      baseRate: aiPreview.baseRate || 1.0,
+      overseasBaseRate: aiPreview.overseasBaseRate || 1.0,
+      plans: aiPreview.plans || [],
+      rewards: (aiPreview.rewards?.map((r, i) => ({
+        ...r,
+        id: `r-ai-${Date.now()}-${i}`,
+        paymentMethod: r.paymentMethod as PaymentMethod,
+      })) || []) as CardReward[],
+    });
+    setAiPreview(null);
+    setAiQuery("");
+    router.push(`/dashboard/card/${id}`);
+  };
+
+  // ── 手動 Modal AI 搜尋 ────────────────────────────────────────
+  const submitAISearchCard = async () => {
+    if (!addingBank || !newCardName.trim()) return;
+    setIsManualSearchingAI(true);
+    try {
+      const res = await fetch("/api/search-card", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query: newCardName.trim(), bank: addingBank, apiKey: geminiApiKey }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (data.isQuotaExceeded || res.status === 429) setGeminiQuotaExceeded(true);
+        alert(data.error || "AI 搜尋失敗");
+        return;
+      }
+      const id = addNewCard({
+        name: data.name || newCardName.trim(),
+        bank: data.bank || addingBank,
+        imageUrl: data.imageUrl || "https://images.unsplash.com/photo-1563013544-824eae8a5946?w=400&q=80",
+        baseRate: data.baseRate || 1.0,
+        overseasBaseRate: data.overseasBaseRate || 1.0,
+        plans: data.plans || [],
+        rewards: Array.isArray(data.rewards)
+          ? data.rewards.map((r: Record<string, unknown>, i: number) => ({ ...r, id: `r-ai-${Date.now()}-${i}` }))
+          : [],
+      });
+      setAddingBank(null);
+      setNewCardName("");
+      router.push(`/dashboard/card/${id}`);
+    } catch {
+      alert("發生錯誤，請稍後再試。");
+    } finally {
+      setIsManualSearchingAI(false);
+    }
+  };
+
+  const submitNewCard = () => {
+    if (!addingBank || !newCardName.trim()) return;
+    const id = addNewCard({
+      name: newCardName.trim(),
+      bank: addingBank,
+      imageUrl: "https://images.unsplash.com/photo-1563013544-824eae8a5946?w=400&q=80",
+      baseRate: 1.0,
+      overseasBaseRate: 1.0,
+      rewards: [],
+    });
+    setAddingBank(null);
+    setNewCardName("");
+    router.push(`/dashboard/card/${id}`);
+  };
+
+  return (
+    <div className="flex flex-col min-h-screen px-4 pt-8 pb-28 bg-background max-w-2xl mx-auto">
+      {/* Header */}
+      <div className="flex items-center mb-6">
+        <Link href="/" className="p-2 -ml-2 text-muted-foreground hover:text-foreground transition-colors">
+          <ArrowLeft className="w-6 h-6" />
+        </Link>
+        <h1 className="text-2xl font-bold ml-2">我的錢包設定</h1>
+      </div>
+
+      {/* 配額警告 */}
+      {(geminiQuotaExceeded || googleMapsQuotaExceeded) && (
+        <div className="mb-5 p-4 bg-amber-500/15 border-2 border-amber-500/40 rounded-2xl">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+              <div>
+                <h4 className="font-bold text-amber-900 dark:text-amber-200 text-sm">API 金鑰已達調用上限！</h4>
+                <p className="text-xs text-amber-700 dark:text-amber-300 mt-0.5">
+                  {geminiQuotaExceeded ? "Gemini API " : ""}{googleMapsQuotaExceeded ? "Google Maps API " : ""}配額已用盡，請前往「我的」更新金鑰。
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/profile"
+              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold transition-colors whitespace-nowrap flex-shrink-0"
+            >
+              前往更新
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* ═══ 1. 我的錢包 ═══ */}
+      <section className="mb-6">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="font-bold text-lg flex items-center gap-2">
+            <Wallet className="w-5 h-5 text-primary" />
+            我的錢包
+            {ownedCards.length > 0 && (
+              <span className="text-xs bg-primary text-primary-foreground px-2 py-0.5 rounded-full font-bold">
+                {ownedCards.length} 張
+              </span>
+            )}
+          </h2>
+        </div>
+
+        {ownedCards.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-10 px-4 rounded-2xl border-2 border-dashed border-border bg-muted/20 text-center">
+            <CreditCardIcon className="w-10 h-10 text-muted-foreground/40 mb-3" />
+            <p className="text-sm font-medium text-muted-foreground">錢包裡還沒有信用卡</p>
+            <p className="text-xs text-muted-foreground/70 mt-1">在下方新增您的第一張卡片</p>
+          </div>
+        ) : (
+        <div className="grid grid-cols-1 gap-2.5">
+            {ownedCards.map((card) => (
+              <div
+                key={card.id}
+                className="flex flex-col bg-card border border-primary/30 rounded-2xl shadow-sm hover:shadow-md transition-all group"
+              >
+                <div className="flex items-center gap-3 p-3">
+                  {/* 卡片圖片 */}
+                  <div
+                    className="w-16 h-10 rounded-lg bg-muted overflow-hidden flex-shrink-0 shadow-sm cursor-pointer"
+                    onClick={() => router.push(`/dashboard/card/${card.id}`)}
+                  >
+                    <img src={card.imageUrl} alt={card.name} className="object-cover w-full h-full" />
+                  </div>
+
+                  {/* 卡片資訊 */}
+                  <div
+                    className="flex-1 min-w-0 cursor-pointer"
+                    onClick={() => router.push(`/dashboard/card/${card.id}`)}
+                  >
+                    <p className="font-bold text-sm truncate">{card.name}</p>
+                    <p className="text-[11px] text-muted-foreground">{card.bank} · 一般 {card.baseRate}%</p>
+                  </div>
+
+                  {/* 操作按鈕 */}
+                  <div className="flex items-center gap-1 flex-shrink-0">
+                    <button
+                      onClick={() => router.push(`/dashboard/card/${card.id}`)}
+                      className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                      title="編輯回饋設定"
+                    >
+                      <Settings className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => toggleCard(card.id)}
+                      className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                      title="從錢包移除"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* 方案選擇與權益比較（若卡片有 plans，如台新Richart、國泰CUBE）*/}
+                {card.plans && card.plans.length > 0 && (
+                  <div className="px-3 pb-3 -mt-1 border-t border-border/40 pt-2 bg-muted/10 rounded-b-2xl">
+                    <CardPlanComparison card={card} compact={true} />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+        )}
+      </section>
+
+      {/* ═══ 2. 新增信用卡 ═══ */}
+      <section className="mb-6">
+        <button
+          onClick={() => setShowAddSection(!showAddSection)}
+          className="w-full flex items-center justify-between p-4 bg-card border border-border rounded-2xl shadow-sm hover:bg-muted/30 transition-colors mb-1"
+        >
+          <div className="flex items-center gap-2 font-bold text-lg">
+            <Plus className="w-5 h-5 text-primary" />
+            新增信用卡
+          </div>
+          {showAddSection ? (
+            <ChevronUp className="w-5 h-5 text-muted-foreground" />
+          ) : (
+            <ChevronDown className="w-5 h-5 text-muted-foreground" />
+          )}
+        </button>
+
+        {showAddSection && (
+          <div className="animate-in fade-in slide-in-from-top-2 duration-200 space-y-4 pt-2">
+
+            {/* ── AI 智慧搜尋（有 API Key 才顯示）── */}
+            {geminiApiKey && !geminiQuotaExceeded && (
+              <div className="bg-gradient-to-br from-indigo-500/10 via-purple-500/5 to-blue-500/10 border border-indigo-500/30 rounded-2xl p-5">
+                <div className="flex items-center gap-2 mb-1">
+                  <Sparkles className="w-4 h-4 text-indigo-500" />
+                  <h3 className="font-bold text-sm text-indigo-700 dark:text-indigo-300">AI 智慧搜尋</h3>
+                </div>
+                <p className="text-xs text-muted-foreground mb-3">
+                  輸入信用卡關鍵字，AI 自動查詢回饋方案並整理成可新增的卡片資訊
+                </p>
+
+                <div className="flex gap-2 mb-3">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+                    <input
+                      type="text"
+                      value={aiQuery}
+                      onChange={(e) => { setAiQuery(e.target.value); setAiPreview(null); setAiError(null); }}
+                      onKeyDown={(e) => e.key === "Enter" && handleAISearch()}
+                      placeholder="例如：國泰CUBE卡、台新@GoGo、富邦J卡..."
+                      className="w-full h-11 pl-9 pr-4 rounded-xl border border-indigo-500/30 bg-background/80 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                    />
+                  </div>
+                  <button
+                    onClick={handleAISearch}
+                    disabled={!aiQuery.trim() || isAiSearching}
+                    className="h-11 px-4 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-bold text-sm hover:opacity-90 transition-opacity disabled:opacity-50 flex items-center gap-1.5 flex-shrink-0 shadow-sm"
+                  >
+                    {isAiSearching ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+                    {isAiSearching ? "搜尋中..." : "搜尋"}
+                  </button>
+                </div>
+
+                {/* 搜尋錯誤 */}
+                {aiError && (
+                  <div className="p-3 bg-destructive/10 border border-destructive/20 rounded-xl text-xs text-destructive font-medium">
+                    ⚠️ {aiError}
+                  </div>
+                )}
+
+                {/* AI 找到的卡片預覽 */}
+                {aiPreview && (
+                  <div className="mt-3 bg-background border border-indigo-500/30 rounded-xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200">
+                    <div className="p-3 bg-indigo-500/10 border-b border-indigo-500/20 flex items-center gap-2">
+                      <Check className="w-4 h-4 text-indigo-600" />
+                      <span className="text-xs font-bold text-indigo-700 dark:text-indigo-300">AI 找到以下卡片資訊，確認後新增至錢包</span>
+                    </div>
+                    <div className="p-4">
+                      {/* 卡片基本資訊 */}
+                      <div className="flex items-center gap-3 mb-3">
+                        <div className="w-16 h-10 rounded-lg bg-muted overflow-hidden flex-shrink-0 shadow-sm">
+                          <img src={aiPreview.imageUrl} alt={aiPreview.name} className="object-cover w-full h-full" />
+                        </div>
+                        <div>
+                          <p className="font-bold text-sm">{aiPreview.name}</p>
+                          <p className="text-xs text-muted-foreground">{aiPreview.bank}</p>
+                        </div>
+                      </div>
+
+                      {/* 回饋摘要 */}
+                      <div className="grid grid-cols-2 gap-2 mb-3">
+                        <div className="p-2 bg-muted/40 rounded-lg text-center">
+                          <p className="text-[10px] text-muted-foreground">國內基本回饋</p>
+                          <p className="font-bold text-base text-primary">{aiPreview.baseRate}%</p>
+                        </div>
+                        <div className="p-2 bg-muted/40 rounded-lg text-center">
+                          <p className="text-[10px] text-muted-foreground">海外基本回饋</p>
+                          <p className="font-bold text-base text-blue-600">{aiPreview.overseasBaseRate}%</p>
+                        </div>
+                      </div>
+
+                      {/* 回饋方案列表 */}
+                      {aiPreview.rewards?.length > 0 && (
+                        <div className="space-y-1.5 mb-3">
+                          <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider">回饋方案</p>
+                          {aiPreview.rewards.slice(0, 3).map((r, i) => (
+                            <div key={i} className="flex items-center gap-2 text-xs p-2 bg-muted/30 rounded-lg">
+                              <span className="font-bold text-emerald-600 flex-shrink-0">+{r.extraRate}%</span>
+                              <span className="text-muted-foreground truncate">{r.description}</span>
+                            </div>
+                          ))}
+                          {aiPreview.rewards.length > 3 && (
+                            <p className="text-[11px] text-muted-foreground text-center">…還有 {aiPreview.rewards.length - 3} 項回饋（新增後可查看）</p>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => { setAiPreview(null); setAiQuery(""); }}
+                          className="flex-1 py-2 rounded-xl border border-border text-sm font-medium hover:bg-muted transition-colors"
+                        >
+                          取消
+                        </button>
+                        <button
+                          onClick={handleAIConfirmAdd}
+                          className="flex-1 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-purple-600 text-white text-sm font-bold hover:opacity-90 transition-opacity shadow-sm"
+                        >
+                          ✓ 新增至我的錢包
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* 提示：沒設定 API key */}
+            {(!geminiApiKey || geminiQuotaExceeded) && (
+              <div className="flex items-center gap-3 p-3.5 bg-muted/30 border border-dashed border-border rounded-xl text-xs text-muted-foreground">
+                <Sparkles className="w-4 h-4 flex-shrink-0 text-indigo-400" />
+                <span>設定 Gemini API 金鑰後，可輸入關鍵字讓 AI 自動搜尋並填寫卡片資訊。</span>
+                <Link href="/profile" className="text-primary font-bold whitespace-nowrap hover:underline">設定 →</Link>
+              </div>
+            )}
+
+            {/* 分隔線 */}
+            <div className="flex items-center gap-3">
+              <div className="flex-1 h-px bg-border" />
+              <span className="text-xs text-muted-foreground font-medium">或依銀行手動選擇</span>
+              <div className="flex-1 h-px bg-border" />
+            </div>
+
+            {/* ── 銀行手風琴 ── */}
+            <div className="grid grid-cols-1 gap-2.5">
+              {TAIWAN_BANKS.map((bank) => {
+                const bankCards = [
+                  ...mockCards.map((c) => customCards[c.id] || c),
+                  ...Object.values(customCards).filter((c) => !mockCards.find((mc) => mc.id === c.id)),
+                ].filter((c) => c.bank === bank);
+
+                const isExpanded = expandedBank === bank;
+                const ownedInBank = bankCards.filter((c) => ownedCardIds.includes(c.id)).length;
+
+                return (
+                  <div key={bank} className="border border-border rounded-2xl overflow-hidden bg-card shadow-sm">
+                    <button
+                      onClick={() => setExpandedBank(isExpanded ? null : bank)}
+                      className={`w-full flex items-center justify-between p-4 hover:bg-muted/50 transition-colors ${isExpanded ? "bg-muted/30" : "bg-card"}`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm">
+                          {bank.substring(0, 1)}
+                        </div>
+                        <span className="font-bold text-[15px]">{bank}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {ownedInBank > 0 && (
+                          <span className="text-[10px] bg-primary text-primary-foreground px-2 py-0.5 rounded-full font-bold">
+                            已選 {ownedInBank} 張
+                          </span>
+                        )}
+                        {isExpanded ? (
+                          <ChevronUp className="w-5 h-5 text-muted-foreground" />
+                        ) : (
+                          <ChevronDown className="w-5 h-5 text-muted-foreground" />
+                        )}
+                      </div>
+                    </button>
+
+                    {isExpanded && (
+                      <div className="p-4 bg-background border-t border-border space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
+                        {bankCards.length > 0 ? (
+                          bankCards.map((card) => {
+                            const isOwned = ownedCardIds.includes(card.id);
+                            return (
+                              <div
+                                key={card.id}
+                                className={`relative flex items-center p-3 border rounded-xl transition-all ${
+                                  isOwned ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-card hover:bg-muted/30"
+                                }`}
+                              >
+                                <div
+                                  className="w-14 h-9 rounded-md bg-muted overflow-hidden flex-shrink-0 shadow-sm cursor-pointer"
+                                  onClick={() => router.push(`/dashboard/card/${card.id}`)}
+                                >
+                                  <img src={card.imageUrl} alt={card.name} className="object-cover w-full h-full opacity-90" />
+                                </div>
+                                <div
+                                  className="ml-3 flex-1 cursor-pointer min-w-0"
+                                  onClick={() => router.push(`/dashboard/card/${card.id}`)}
+                                >
+                                  <h3 className="font-bold text-foreground text-sm truncate">{card.name}</h3>
+                                  <p className="text-[11px] text-muted-foreground">點擊編輯回饋</p>
+                                </div>
+                                <button
+                                  onClick={() => toggleCard(card.id)}
+                                  className="ml-2 flex-shrink-0 p-2 rounded-full hover:bg-black/5 transition-colors"
+                                >
+                                  {isOwned ? (
+                                    <CheckCircle2 className="w-6 h-6 text-primary" />
+                                  ) : (
+                                    <div className="w-6 h-6 rounded-full border-2 border-muted-foreground/30" />
+                                  )}
+                                </button>
+                              </div>
+                            );
+                          })
+                        ) : (
+                          <div className="text-center py-4 px-2 bg-muted/20 rounded-xl border border-dashed border-border">
+                            <p className="text-sm text-muted-foreground mb-1">系統目前無此銀行卡片資料</p>
+                            <p className="text-xs text-muted-foreground">可直接手動建立您的信用卡</p>
+                          </div>
+                        )}
+                        <button
+                          onClick={() => { setAddingBank(bank); setNewCardName(""); }}
+                          className="w-full py-3 mt-1 border-2 border-dashed border-primary/40 text-primary rounded-xl text-sm font-bold hover:bg-primary/5 transition-colors"
+                        >
+                          + 新增 {bank} 信用卡
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </section>
+
+      {/* ═══ 3. 行動支付 ═══ */}
+      <section className="mb-6">
+        <h2 className="font-bold text-lg mb-3 flex items-center gap-2">
+          <Smartphone className="w-5 h-5 text-primary" />
+          行動支付
+        </h2>
+        <div className="grid grid-cols-2 gap-3">
+          {mobilePayments.map((method) => {
+            const isOwned = ownedPaymentMethods.includes(method.id);
+            return (
+              <button
+                key={method.id}
+                onClick={() => togglePaymentMethod(method.id)}
+                className={`flex items-center justify-between p-3 border rounded-xl transition-all shadow-sm ${
+                  isOwned ? "border-primary bg-primary/10" : "border-border bg-card hover:bg-muted/50"
+                }`}
+              >
+                <span className="font-medium text-sm">{method.name}</span>
+                {isOwned ? (
+                  <CheckCircle2 className="w-5 h-5 text-primary" />
+                ) : (
+                  <div className="w-5 h-5 rounded-full border-2 border-muted-foreground/30" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* ═══ 4. API 設定快捷入口 ═══ */}
+      <div className="bg-card border border-border rounded-2xl p-4 shadow-sm">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="font-bold text-sm">Gemini 與 Google Maps API 金鑰</h3>
+            <p className="text-xs text-muted-foreground mt-1">API 金鑰與語系設定請至「我的」頁面管理。</p>
+          </div>
+          <Link
+            href="/profile"
+            className="flex items-center gap-1 px-3 py-2 bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold rounded-xl transition-colors whitespace-nowrap ml-3"
+          >
+            前往設定 <ChevronRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      </div>
+
+      {/* ═══ 新增卡片 Modal ═══ */}
+      {addingBank && (
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+          <div className="bg-background w-full max-w-sm rounded-2xl p-6 shadow-xl animate-in zoom-in-95 duration-200">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="font-bold text-lg">新增 {addingBank} 信用卡</h3>
+              <button onClick={() => setAddingBank(null)} className="p-1 rounded-full hover:bg-muted text-muted-foreground">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-sm text-muted-foreground mb-4">輸入信用卡名稱，以便後續設定回饋。</p>
+            <input
+              type="text"
+              value={newCardName}
+              onChange={(e) => setNewCardName(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && submitAISearchCard()}
+              placeholder="例如：玫瑰Giving卡"
+              autoFocus
+              className="w-full h-12 px-4 rounded-xl border border-border bg-card shadow-sm mb-5 focus:outline-none focus:ring-2 focus:ring-primary/50"
+            />
+            <div className="flex flex-col gap-3">
+              {geminiApiKey && !geminiQuotaExceeded && (
+                <button
+                  onClick={submitAISearchCard}
+                  disabled={!newCardName.trim() || isManualSearchingAI}
+                  className="w-full flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-600 text-white font-bold hover:opacity-90 transition-opacity disabled:opacity-50 shadow-sm"
+                >
+                  {isManualSearchingAI ? <Loader2 className="w-5 h-5 animate-spin" /> : <Sparkles className="w-5 h-5" />}
+                  {isManualSearchingAI ? "AI 搜尋中..." : "使用 AI 自動填寫回饋資訊"}
+                </button>
+              )}
+              <div className="flex gap-3">
+                <button
+                  onClick={() => setAddingBank(null)}
+                  disabled={isManualSearchingAI}
+                  className="flex-1 py-3 rounded-xl border border-border font-medium hover:bg-muted transition-colors disabled:opacity-50"
+                >
+                  取消
+                </button>
+                <button
+                  onClick={submitNewCard}
+                  disabled={!newCardName.trim() || isManualSearchingAI}
+                  className="flex-1 py-3 rounded-xl bg-primary text-primary-foreground font-bold hover:bg-primary/90 transition-colors disabled:opacity-50"
+                >
+                  手動建立
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

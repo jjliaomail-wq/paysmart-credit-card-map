@@ -1,0 +1,6230 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd"><!-- saved from url=(0014)about:internet -->
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+	<meta http-equiv="Content-Type"  name="viewport" content="text/html; charset=utf-8;width=device-width; initial-scale=1; maximum-scale=1; minimum-scale=1; user-scalable=no;">
+	<meta http-equiv="pragma" content="no-cache">
+	<meta http-equiv="cache-control" content="no-cache">
+	<meta http-equiv="expires" content="0">
+	<link rel="shortcut icon" href="resources/images/favicon.ico">
+	<!--Pad同Web語法-->
+	<meta name="viewport" content="width=1024" />
+	<script type="text/javascript">
+	var isMobile = false;
+	if(navigator.userAgent.match(/Android/i)
+ 		|| navigator.userAgent.match(/webOS/i)
+  		|| navigator.userAgent.match(/iPhone/i)
+  		|| navigator.userAgent.match(/BlackBerry/i)
+  		|| navigator.userAgent.match(/Windows Phone/i)) {
+    	document.write('<meta name="viewport" content="width=device-width, user-scalable=no"/>');
+    	isMobile = true;
+	}
+	if(navigator.userAgent.match(/iPad/i)){
+		isMobile = true;
+	}
+	</script>
+	<title>永豐金控 SinoPac Holdings (2890)</title>
+	<!--共用-->
+	<link href="resources/css/global.css" rel="stylesheet" type="text/css" media="all"/>
+	<script type="text/javascript" src="resources/js/jquery-3.6.0.min.securejs"></script>
+	<!--側選單-->
+	<link href="resources/css/jquery.mmenu.all.css" rel="stylesheet" type="text/css" media="all" />
+	<script type="text/javascript" src="resources/js/jquery.mmenu.min.all.js"></script>
+	<script type="text/javascript" src="resources/js/mmenu_op.js"></script>
+	<!--輪播-->
+	<link href="resources/css/swiper.min.css" rel="stylesheet" type="text/css"/>
+	<script type="text/javascript" src="resources/js/swiper.min.js"></script>
+	<!--金控-->
+	<link href="resources/css/holdings.css" rel="stylesheet" type="text/css" media="all" />
+
+	<link href="resources/css/jquery.fancybox.css" rel="stylesheet" type="text/css" media="all"/>
+	<script type="text/javascript" src="resources/js/jquery.fancybox.pack.js"></script>
+	<script type="text/javascript" src="resources/js/jquery.cookie.js"></script>
+	<!--編輯器-->
+	
+		<link href="resources/css/edit.css" rel="stylesheet" type="text/css" media="all" />
+	
+
+	<script type="text/javascript" src="resources/js/jquery-ui.min.js"></script>
+	<link href="resources/css/jquery-ui-1.10.4.custom.css" rel="stylesheet" type="text/css" />
+
+    
+
+</head>
+<body>
+<script>
+  (function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
+  (i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
+  m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
+  })(window,document,'script','https://www.google-analytics.com/analytics.js','ga');
+  ga('create', 'UA-99571473-1', 'auto');
+  ga('send', 'pageview');
+</script>
+	<div class="wrapper">
+	   	<!--header-->
+    	<div class="header">
+        	<div class="box">
+            	<div class="opemenu"><a href="#menu"></a></div>
+            	<h1><a href="index.html">永豐金控</a></h1>
+                <div class="btn_sid">
+                	
+                	<a href="en/index.html">English</a>
+                	<a href="https://careers.sinopac.com" target="_blank">菁英招募</a>
+                </div>
+            </div>
+        </div>
+    
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+        <div class="nav ">
+        	<div class="box">
+            	<ul>
+            		
+            		
+            			
+            				
+            			
+            			 
+            		
+            		
+            		
+            		<li>
+            			
+                    		
+                    		
+
+
+                                
+                                    
+                                    	
+                                    	
+                                    	
+                                    	<a href="about.html">關於永豐金控</a>
+                                    	
+                                    	
+                                    
+                                    
+                                
+		                        <div class="nav_list">
+		                        	<ol>
+		                        		
+		                            	
+		                            	
+											
+												
+													
+													
+															
+																									
+																										
+														
+															<li><a href="about/20211210153412288343.html">
+																關於我們</a>
+															</li>													
+														
+													
+																							
+												
+											
+		          						
+		                            	
+											
+												
+													
+													
+															
+																									
+																										
+														
+															<li><a href="about/20211210153412366384.html">
+																北臺風光圖簡介</a>
+															</li>													
+														
+													
+																							
+												
+											
+		          						
+		                            	
+											
+												
+													
+													
+															
+																									
+																										
+														
+															<li><a href="about/20211210153412366326.html">
+																企業識別</a>
+															</li>													
+														
+													
+																							
+												
+											
+		          						
+		                            	
+											
+												
+													
+													
+															
+																									
+																										
+														
+															<li><a href="about/20211210153412382063.html">
+																經營團隊</a>
+															</li>													
+														
+													
+																							
+												
+											
+		          						
+		                            	
+											
+																							
+												
+													<li class="nav_list_sec"><a href="#">子公司成員</a>
+					                                	<div class="nav_list_third">
+					                                		<ol>
+																  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="about/20211210153412507506/20211210153412522305.html">
+																											永豐銀行</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="about/20211210153412507506/20211210153412538241.html">
+																											永豐金證券</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="about/20211210153412507506/20250930201806908255.html">
+																											京城銀行</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="about/20211210153412507506/20211210153412538092.html">
+																											永豐金租賃</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="about/20211210153412507506/20211210153412554789.html">
+																											永豐投信</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="about/20211210153412507506/20211210153412554888.html">
+																											永豐創投</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								
+						          						 	</ol>
+					                                    </div>
+					                                </li>
+												
+											
+		          						
+		          						
+		                            </ol>
+		                        </div>
+                    		
+                    	
+                    	
+                    </li>    
+            		
+            		<li>
+            			
+                    		
+                    		
+
+
+                                
+                                    
+                                    	
+                                    	
+                                    	<a href="esg/index.html" target="_blank" rel="noreferrer noopener">企業永續發展</a>
+                                    	
+                                    	
+                                    	
+                                    
+                                    
+                                
+		                        <div class="nav_list">
+		                        	<ol>
+		                        		
+		                            	
+		          						
+		                            </ol>
+		                        </div>
+                    		
+                    	
+                    	
+                    </li>    
+            		
+            		<li>
+            			
+                    		
+                    		
+
+
+                                
+                                    
+                                    	
+                                    	
+                                    	
+                                    	<a href="governance.html">公司治理</a>
+                                    	
+                                    	
+                                    
+                                    
+                                
+		                        <div class="nav_list">
+		                        	<ol>
+		                        		
+		                            	
+		                            	
+											
+																							
+												
+													<li class="nav_list_sec"><a href="#">公司治理</a>
+					                                	<div class="nav_list_third">
+					                                		<ol>
+																  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153436460006/20211210153436476792.html">
+																											公司治理政策</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153436460006/20211210153436476329.html">
+																											公司治理架構</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																								
+																								<li>																							
+																									<a href="https://www.sinopac.com/upload/event/governance_pdf/公司治理運作情形.pdf" target="_blank">
+																										公司治理運作情形
+																									</a>
+																								</li>
+																							
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								
+						          						 	</ol>
+					                                    </div>
+					                                </li>
+												
+											
+		          						
+		                            	
+											
+																							
+												
+													<li class="nav_list_sec"><a href="#">董事會</a>
+					                                	<div class="nav_list_third">
+					                                		<ol>
+																  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153437929523/20211210153437945437.html">
+																											董事會成員名單</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153437929523/20211210153438380324.html">
+																											獨立董事選任資訊</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153437929523/20211210153438540338.html">
+																											董事會多元化及獨立性</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																								
+																								<li>																							
+																									<a href="http://mops.twse.com.tw/mops/web/t100sb07" target="_blank">
+																										董事會出席情形
+																									</a>
+																								</li>
+																							
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153437929523/20211210153438700516.html">
+																											董事會重要決議</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153437929523/20211210153439226064.html">
+																											董事會績效評估</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153437929523/20211210153439226969.html">
+																											董事進修與訓練情形</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153437929523/20211210153439241575.html">
+																											董事會成員及重要管理階層之接班規劃</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153437929523/20211210153439241519.html">
+																											獨立董事信箱</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								
+						          						 	</ol>
+					                                    </div>
+					                                </li>
+												
+											
+		          						
+		                            	
+											
+																							
+												
+													<li class="nav_list_sec"><a href="#">功能性委員會</a>
+					                                	<div class="nav_list_third">
+					                                		<ol>
+																  
+																	   
+																	 
+																	
+																		<h4>審計委員會</h4>
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																																									
+																						
+																						
+																							
+																								
+																																															
+																																																		
+																									
+																										<ol><li><a href="governance/20211210153439351942/20211210153439366491/20211210153439382974.html">
+																											委員名單</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																																											
+										          																													
+																						
+																						
+																							
+																								
+																																															
+																																																		
+																									
+																										<ol><li><a href="governance/20211210153439351942/20211210153439366491/20211210153439382819.html">
+																											運作情形</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																																											
+										          																													
+																						
+																						
+																							
+																								
+																																															
+																																																		
+																									
+																										<ol><li><a href="governance/20211210153439351942/20211210153439366491/20211210153439398194.html">
+																											獨立董事與內部稽核主管及會計師之溝通情形</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																																											
+										          									
+																				
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	
+																		<h4>薪資報酬委員會</h4>
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																																									
+																						
+																						
+																							
+																								
+																																															
+																																																		
+																									
+																										<ol><li><a href="governance/20211210153439351942/20211210153439398946/20211210153439413194.html">
+																											委員名單</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																																											
+										          																													
+																						
+																						
+																							
+																								
+																																															
+																																																		
+																									
+																										<ol><li><a href="governance/20211210153439351942/20211210153439398946/20211210153439413455.html">
+																											運作情形</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																																											
+										          																													
+																						
+																						
+																							
+																								
+																																															
+																																																		
+																									
+																										<ol><li><a href="governance/20211210153439351942/20211210153439398946/20211210153439429814.html">
+																											董事、總經理及副總經理酬金暨給付政策說明</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																																											
+										          									
+																				
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	
+																		<h4>誠信經營委員會</h4>
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																																									
+																						
+																						
+																							
+																								
+																																															
+																																																		
+																									
+																										<ol><li><a href="governance/20211210153439351942/20211210153439445435/20211210153439445728.html">
+																											委員名單</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																																											
+										          																													
+																						
+																						
+																							
+																								
+																																															
+																																																		
+																									
+																										<ol><li><a href="governance/20211210153439351942/20211210153439445435/20211210153439460911.html">
+																											運作情形</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																																											
+										          																													
+																						
+																						
+																								
+																								<li>																							
+																									<a href="http://www.sinopac.com/upload/event/committee_pdf/履行誠信經營情形.pdf" target="_blank">
+																										履行誠信經營情形
+																									</a>
+																								</li>
+																							
+																							
+																																											
+										          									
+																				
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	
+																		<h4>永續發展委員會</h4>
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																																									
+																						
+																						
+																							
+																								
+																																															
+																																																		
+																									
+																										<ol><li><a href="governance/20211210153439351942/20240709094920390936/20240709095131750504.html">
+																											委員名單</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																																											
+										          																													
+																						
+																						
+																							
+																								
+																																															
+																																																		
+																									
+																										<ol><li><a href="governance/20211210153439351942/20240709094920390936/20240709095410206800.html">
+																											運作情形</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																																											
+										          									
+																				
+																				
+																			
+																		
+																	
+						          								
+						          						 	</ol>
+					                                    </div>
+					                                </li>
+												
+											
+		          						
+		                            	
+											
+																							
+												
+													<li class="nav_list_sec"><a href="#">風險管理</a>
+					                                	<div class="nav_list_third">
+					                                		<ol>
+																  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153439585298/20211210153439601096.html">
+																											風險管理政策與程序</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153439585298/20211210153439601400.html">
+																											風險治理及管理組織架構</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153439585298/20211210153439616224.html">
+																											風險管理運作及執行情形</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								
+						          						 	</ol>
+					                                    </div>
+					                                </li>
+												
+											
+		          						
+		                            	
+											
+																							
+												
+													<li class="nav_list_sec"><a href="#">內部控制及稽核制度</a>
+					                                	<div class="nav_list_third">
+					                                		<ol>
+																  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153440850079/20211210153440101275.html">
+																											內部稽核組織架構</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153440850079/20211210153440101475.html">
+																											內部稽核之運作</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153440850079/20211210153440117810.html">
+																											內部控制制度聲明書</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								
+						          						 	</ol>
+					                                    </div>
+					                                </li>
+												
+											
+		          						
+		                            	
+											
+																							
+												
+													<li class="nav_list_sec"><a href="#">檢舉制度</a>
+					                                	<div class="nav_list_third">
+					                                		<ol>
+																  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153440195136/20211210153440195594.html">
+																											檢舉制度說明</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																								
+																								<li>																							
+																									<a href="https://www.sinopac.com/upload/event/whistleblowing_pdf/Whistleblowing_Policy_2024c.pdf" target="_blank">
+																										檢舉案件處理辦法
+																									</a>
+																								</li>
+																							
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								
+						          						 	</ol>
+					                                    </div>
+					                                </li>
+												
+											
+		          						
+		                            	
+											
+																							
+												
+													<li class="nav_list_sec"><a href="#">智慧財產管理</a>
+					                                	<div class="nav_list_third">
+					                                		<ol>
+																  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153440288501/20240619103214500047.html">
+																											智慧財產管理政策</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153440288501/20240619103345329080.html">
+																											智慧財產管理目標</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153440288501/20240619104451938427.html">
+																											智慧財產管理計畫暨執行情形</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								
+						          						 	</ol>
+					                                    </div>
+					                                </li>
+												
+											
+		          						
+		                            	
+											
+																							
+												
+													<li class="nav_list_sec"><a href="#">其他揭露事項</a>
+					                                	<div class="nav_list_third">
+					                                		<ol>
+																  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153440320125/20211210153440335203.html">
+																											同一人或同一關係人持股申報宣導</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																								
+																								<li>																							
+																									<a href="https://www.sinopac.com/upload/event/load/稅務治理報告_2025.pdf" target="_blank">
+																										跨國企業集團於各租稅管轄區之所得、稅負及營運活動分配概況
+																									</a>
+																								</li>
+																							
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																								
+																								<li>																							
+																									<a href="https://www.moj.gov.tw/cp-23-109450-4ad2a-001.html" target="_blank">
+																										法務部廉政署「企業誠信治理暨反貪腐、反洗錢」宣導短片
+																									</a>
+																								</li>
+																							
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																								
+																								<li>																							
+																									<a href="https://www.amlo.moj.gov.tw/1461/31062/1490/Lpsimplelist" target="_blank">
+																										行政院洗錢防制辦公室「洗錢防制」宣導短片
+																									</a>
+																								</li>
+																							
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																								
+																								<li>																							
+																									<a href="https://3rduncac.tw" target="_blank">
+																										中華民國聯合國反貪腐公約第三次國家報告國際審查會議
+																									</a>
+																								</li>
+																							
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								
+						          						 	</ol>
+					                                    </div>
+					                                </li>
+												
+											
+		          						
+		                            	
+											
+																							
+												
+													<li class="nav_list_sec"><a href="#">重要規章及辦法</a>
+					                                	<div class="nav_list_third">
+					                                		<ol>
+																  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153440366633/20211210153440382877.html">
+																											公司治理</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153440366633/20211210153440632553.html">
+																											董事會</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153440366633/20211210153440742995.html">
+																											功能性委員會</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153440366633/20211210153440851025.html">
+																											資訊安全</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153440366633/20211210153440913275.html">
+																											內部控制及稽核制度</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="governance/20211210153440366633/20260803103458286248.html">
+																											運用人工智慧管理政策</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								
+						          						 	</ol>
+					                                    </div>
+					                                </li>
+												
+											
+		          						
+		          						
+		                            </ol>
+		                        </div>
+                    		
+                    	
+                    	
+                    </li>    
+            		
+            		<li>
+            			
+                    		
+                    		
+
+
+                                
+                                    
+                                    	
+                                    	
+                                    	
+                                    	<a href="investors.html">投資人訊息</a>
+                                    	
+                                    	
+                                    
+                                    
+                                
+		                        <div class="nav_list">
+		                        	<ol>
+		                        		
+		                            	
+		                            	
+											
+																							
+												
+													<li class="nav_list_sec"><a href="#">財務資訊</a>
+					                                	<div class="nav_list_third">
+					                                		<ol>
+																  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="investors/20211210153454773946/20211210153454804513.html">
+																											當期營運資訊</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="investors/20211210153454773946/20211210153454804214.html">
+																											公司年報</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="investors/20211210153454773946/20211210153455210080.html">
+																											信用評等</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="investors/20211210153454773946/20211210153455226403.html">
+																											公開說明書</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="investors/20211210153454773946/20211210153455304077.html">
+																											財務報表</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="investors/20211210153454773946/20211210153456335969.html">
+																											依金融控股公司法第四十六條規定應公告事項</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								
+						          						 	</ol>
+					                                    </div>
+					                                </li>
+												
+											
+		          						
+		                            	
+											
+																							
+												
+													<li class="nav_list_sec"><a href="#">投資人訊息</a>
+					                                	<div class="nav_list_third">
+					                                		<ol>
+																  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="investors/20211210153457585149/20211210153457601642.html">
+																											公司簡介</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="investors/20211210153457585149/20211210153457695412.html">
+																											活動訊息與簡報</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="investors/20211210153457585149/20211210153458742624.html">
+																											重要公告</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								
+						          						 	</ol>
+					                                    </div>
+					                                </li>
+												
+											
+		          						
+		                            	
+											
+																							
+												
+													<li class="nav_list_sec"><a href="#">股務資訊</a>
+					                                	<div class="nav_list_third">
+					                                		<ol>
+																  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="investors/20211210153456867633/20211210153457540495.html">
+																											股價觀測站</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="investors/20211210153456867633/20211210153457700590.html">
+																											股東會訊息</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="investors/20211210153456867633/20211210153457850874.html">
+																											主要股東名單</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="investors/20211210153456867633/20211210153457850914.html">
+																											股東會相關資料</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								  
+																	   
+																	 
+																	   
+																	            	
+																	
+																		
+																		
+																		
+																			
+																				
+																				
+																																								
+																					
+																					
+																							
+																							
+																								
+																																															
+																									
+																									
+																										<ol><li><a href="investors/20211210153456867633/20211210153457585729.html">
+																											股務服務中心</a>
+																										</li></ol>	
+																									
+																																																
+																							
+																							
+																					
+																						
+																				
+																			
+																		
+																	
+						          								
+						          						 	</ol>
+					                                    </div>
+					                                </li>
+												
+											
+		          						
+		                            	
+											
+												
+													
+													
+															
+																									
+																										
+														
+															<li><a href="investors/20211210153501700321.html">
+																投資人常見問答</a>
+															</li>													
+														
+													
+																							
+												
+											
+		          						
+		                            	
+											
+												
+													
+													
+															
+																									
+																										
+														
+															<li><a href="investors/20220914111403899612.html">
+																聯絡窗口</a>
+															</li>													
+														
+													
+																							
+												
+											
+		          						
+		          						
+		                            </ol>
+		                        </div>
+                    		
+                    	
+                    	
+                    </li>    
+            		
+            		<li>
+            			
+                    		
+                    			
+                    				<a href="News/20220503183151553480.html">新聞中心</a>
+                    			
+                    		
+                    		
+                    	
+                    	
+                    </li>    
+            		
+            		<li>
+            			
+                    		
+                    			
+                    				<a href="honor/20210729122354352000000000000054.html">專業殊榮</a>
+                    			
+                    		
+                    		
+                    	
+                    	
+                    </li>    
+            		
+            		<li>
+            			
+                    		
+                    			
+                    				<a href="stakeholders/20170210145654630000000000000426.html">利害關係人</a>
+                    			
+                    		
+                    		
+                    	
+                    	
+                    </li>    
+            		
+                </ul>
+            </div>
+        </div>
+
+	
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<link href="resources/css/reset.css?20240726" rel="stylesheet" type="text/css"/>
+<link href="resources/css/index.css?20240726" rel="stylesheet" type="text/css" media="screen and (min-width: 800px)"/>
+<link href="resources/css/m-index.css?20240726" rel="stylesheet" type="text/css" media="only screen and (max-width: 799px)"/>
+
+<!-- popup -->
+
+    	<a href="#" class="btn_top">TOP</a>
+    	<!--banner-->
+        <div class="swiper-container in_ban_w">
+          <div class="swiper-wrapper">
+          	
+          		<div class="swiper-slide">
+          			<a href="" target="">
+          				<img src="/upload/sinopac/picture/184504cd29b000008c6b.png" />
+          			</a>
+          		</div>
+          	
+          		<div class="swiper-slide">
+          			<a href="" target="">
+          				<img src="/upload/sinopac/picture/184378425bd00000a104.jpg" />
+          			</a>
+          		</div>
+          	
+          		<div class="swiper-slide">
+          			<a href="" target="">
+          				<img src="/upload/sinopac/picture/1843784801300000b713.jpg" />
+          			</a>
+          		</div>
+          	
+          </div>
+          <div class="swiper-pagination"></div>
+        </div>
+        <div class="swiper-container in_ban_m in_ban_m-container">
+          <div class="swiper-wrapper in_ban_m-wrapper">
+          	
+          		<div class="swiper-slide in_ban_m-slide">
+          			<a href="" target="">
+          				<img src="/upload/sinopac/picture/1843783f23a000005367.png" />
+          			</a>
+          		</div>
+          	
+          		<div class="swiper-slide in_ban_m-slide">
+          			<a href="" target="">
+          				<img src="/upload/sinopac/picture/1843784544f00000a718.png" />
+          			</a>
+          		</div>
+          	
+          		<div class="swiper-slide in_ban_m-slide">
+          			<a href="" target="">
+          				<img src="/upload/sinopac/picture/1843784bb28000000d0b.png" />
+          			</a>
+          		</div>
+          	
+          </div>
+          <div class="swiper-pagination in_ban_m-pagination"></div>
+        </div>
+
+        <!--btn_main-->
+        <div class="btn_main bm_holdings">
+        	<div class="box">
+                
+                <div class="bm_cell">
+     				
+    				               	
+                 		<a href="https://www.sinopac.com/about/20211210153412288343.html" target="_self"></a>
+                   		<h4 class="bm_tit">關於我們</h4><div class="bm_img"><img src="/upload/sinopac/picture/1884b80b5a900000c268.jpg"></div>               	
+                	
+    				
+                	
+                </div>              
+                
+                <div class="bm_cell">
+     				
+    				               	
+                 		<a href="https://www.sinopac.com/esg/tw/" target="_self"></a>
+                   		<h4 class="bm_tit">企業永續</h4><div class="bm_img"><img src="/upload/sinopac/picture/18846a8f83700000403a.jpg"></div>               	
+                	
+    				
+                	
+                </div>              
+                
+                <div class="bm_cell">
+     				
+    				               	
+                 		<a href="http://www.sinopac.com/investors/20211210153457585149/20211210153458742624.html" target="_self"></a>
+                   		<h4 class="bm_tit">重要公告</h4><div class="bm_img"><img src="/upload/sinopac/picture/18846a920fd0000054df.jpg"></div>               	
+                	
+    				
+                	
+                </div>              
+                
+            </div>
+        </div> 
+        
+    	<div class="pagesize ind" style="min-height:0px">
+        	<div class="ind_news">
+            	<h4 class="bm_tit">新聞專區</h4>
+                <ul>
+                	
+               		
+	                    <li>
+	                    	<a href="News/20220503183151553480/20261019160119304892.html"></a>
+	                    	<div class="in_date">2026-10-19</div>
+	                        <div class="in_tit">永豐金控攜手子公司捐助花蓮縣光復鄉教育資源 讓希望前行</div>
+	                    </li>
+                   	
+	                    <li>
+	                    	<a href="News/20220503183151553480/20261008173921188585.html"></a>
+	                    	<div class="in_date">2026-10-08</div>
+	                        <div class="in_tit">永豐金控公布2026年9月自結獲利</div>
+	                    </li>
+                   	
+	                    <li>
+	                    	<a href="News/20220503183151553480/20261007172857767471.html"></a>
+	                    	<div class="in_date">2026-10-07</div>
+	                        <div class="in_tit">永豐金控8獎齊耀！AI創新獲《工商數位金融獎》肯定</div>
+	                    </li>
+                   	
+	                    <li>
+	                    	<a href="News/20220503183151553480/20261001143528560461.html"></a>
+	                    	<div class="in_date">2026-10-01</div>
+	                        <div class="in_tit">永豐金控獲「天下永續公民獎」肯定 以金融力量推動低碳轉型與社會共好</div>
+	                    </li>
+                   	
+	                    <li>
+	                    	<a href="News/20220503183151553480/20260908171200104094.html"></a>
+	                    	<div class="in_date">2026-09-08</div>
+	                        <div class="in_tit">永豐金控公布2026年8月自結獲利</div>
+	                    </li>
+                   	
+	                    <li>
+	                    	<a href="News/20220503183151553480/20260904152527111012.html"></a>
+	                    	<div class="in_date">2026-09-04</div>
+	                        <div class="in_tit">永豐攜手國立政治大學啟動十年合作 捐贈2.47億元 打造跨域共學新基地</div>
+	                    </li>
+                   	
+          			
+                </ul>
+                <a href="News/20220503183151553480.html" class="in_more">更多</a>
+            </div>
+        </div>
+<div id="gdpr-cookie-block">
+	<p>為了優化網站服務，本網站使用「Cookies」來改善使用者體驗。當您繼續使用本網站即表示您同意Cookies政策與隱私權政策。</p>
+	<!-- <p>Our website uses cookies to enhance your experience and to help us improve the website. Please see our <a style="text-decoration: underline; color: blue;" href="https://bank.sinopac.com/sinopacBT/footer/privacy-statement.html" target="_blank">Privacy Statement</a> for further information. If you continue without changing your settings, we will assume that you are happy to receive these cookies. You can change your cookie settings at any time.</p> -->
+	<div class="gdpr-btn-block">
+		<button onclick="iunderstandgdpr();">繼續使用</button>
+		<button onclick="window.open('https://www.sinopac.com/footer/2018122510273284900000000000071.html');">更多資訊</button>
+	</div>
+</div>
+<style>
+	#gdpr-cookie-block { position: fixed;z-index: 9999;left:0;right:0;bottom:0;border-top: 1px solid #aaa;background: #fff;color: #474747;padding: 15px;line-height: 1.5;display: -webkit-box;display: -ms-flexbox;display: flex;display: -webkit-flex;-webkit-box-pack: justify;-ms-flex-pack: justify;justify-content: space-between;-webkit-justify-content: space-between;-webkit-box-align: center;-ms-flex-align: center;align-items: center;-webkit-align-items: center;}
+	#gdpr-cookie-block p { margin: 0;line-height: 1.5;font-size: 16px; color: #474747;padding-right: 10px;text-align: justify;text-justify: inter-ideograph;}
+	#gdpr-cookie-block p a { text-decoration: underline; color: blue;}
+	#gdpr-cookie-block .gdpr-btn-block { display: -webkit-box;display: -ms-flexbox;display: flex;display: -webkit-flex;-ms-flex-negative: 0;flex-shrink: 0;-webkit-flex-shrink: 0;}
+	#gdpr-cookie-block .gdpr-btn-block button { cursor: pointer;-webkit-appearance: none;background: white;margin:0 5px;line-height: 1.5;border: 1px solid #474747;font-size: 16px;border-radius: 5px;padding: 5px 10px;-webkit-flex-shrink: 0;-ms-flex-negative: 0;flex-shrink: 0;}
+	@media (max-width: 768px) {
+		#gdpr-cookie-block {position: fixed;z-index: 9999;left:0;right:0;bottom:0;border-top: 1px solid #aaa;background: #fff;color: #474747;padding: 0 1em;line-height: 1.5;display: -webkit-box;display: -ms-flexbox;display: flex;display: -webkit-flex;-webkit-box-pack: justify;-ms-flex-pack: justify;justify-content: space-between;-webkit-justify-content: space-between;-webkit-box-align: center;-ms-flex-align: center;align-items: center;-webkit-align-items: center;}
+		#gdpr-cookie-block p {margin: 0;line-height: 1.25;font-size: 1.3rem;color: #474747;padding-right: 10px;text-align: justify;text-justify: inter-ideograph;}
+		#gdpr-cookie-block p a { text-decoration: underline; color: blue;}
+		#gdpr-cookie-block .gdpr-btn-block {flex-shrink: 0;-webkit-flex-shrink: 0;display: block;}
+		#gdpr-cookie-block .gdpr-btn-block button {cursor: pointer;-webkit-appearance: none;background: white;margin: .6em 0;line-height: 1.5;border: 1px solid #474747;font-size: 1.3rem;border-radius: 5px;padding: 5px 10px;-webkit-flex-shrink: 0;-ms-flex-negative: 0;flex-shrink: 0;display: block;width: 100%;}
+	}
+</style>
+<script>   
+var gdpr_block = document.getElementById('gdpr-cookie-block');
+    var dom_body = document.body;
+    dom_body.style.marginBottom = gdpr_block.offsetHeight + 'px';
+    if ($.cookie("sinopacGDPR") != null) {
+        gdpr_block.parentNode.removeChild(gdpr_block);
+        dom_body.style.marginBottom = '';
+    } 
+    function iunderstandgdpr() {
+        gdpr_block.parentNode.removeChild(gdpr_block);
+        dom_body.style.marginBottom = '';
+        var date = new Date();
+        var now = new Date();
+        var duedate = new Date(now);
+        duedate.setDate(now.getDate() + 365);
+        
+        if ($.cookie("sinopacGDPR") == null) {
+            $.cookie("sinopacGDPR", 1, {expires: duedate , domain: 'www.sinopac.com', path:'/'});
+        }
+    }
+    function closePOP(id){
+		$("#spfcAnnouncement_"+id).hide();
+	}
+</script>
+
+	
+ 
+        <div class="footer">
+            
+            <div class="website">
+            	<div class="box">
+                	<h4 class="bm_tit">金控集團</h4>
+                    <div class="wb_con">
+ 					
+						<a href="https://bank.sinopac.com" target="_blank">永豐銀行</a>
+					
+						<a href="https://customer.ktb.com.tw/new/" target="_blank">京城銀行</a>
+					
+						<a href="https://securities.sinopac.com" target="_blank">永豐金證券</a>
+					
+						<a href="https://spl.sinopac.com" target="_blank">永豐金租賃</a>
+					
+						<a href="https://sitc.sinopac.com/newweb/index.html" target="_blank">永豐投信</a>
+					
+						<a href="https://www.spf.com.tw" target="_blank">永豐期貨</a>
+					
+						<a href="https://www.sinopac.com.cn" target="_blank">永豐銀行(中國)</a>
+					
+						<a href="https://spil.sinopac.com" target="_blank">永豐金國際租賃</a>
+					
+						<a href="https://www.sinopacfoundation.org.tw/index" target="_blank">永豐基金會</a>
+					
+                    </div>
+                </div>
+            </div>
+            
+
+            <div class="f_con">
+            	<div class="box">
+                	<div class="f_link">
+                		
+ 							
+							
+							
+								<a href="footer/list15bf71e999300000c3d784846533951.html">法定公開揭露事項</a>
+							
+							
+							
+
+        				
+ 							
+							
+								
+									
+									
+									
+										<a href="https://mops.twse.com.tw/mops/web/index" target="_blank">公開資訊觀測站</a>
+									
+									
+									
+								
+							
+							
+							
+							
+
+        				
+ 							
+							
+								
+									
+									
+									
+										<a href="https://chatservice.sinopac.com/Webhook/?site=holdings#department/0" target="_blank">智慧小豐</a>
+									
+									
+									
+								
+							
+							
+							
+							
+
+        				
+ 							
+							
+								
+									
+									
+									
+										<a href="https://www.amlo.moj.gov.tw" target="_blank">行政院洗錢防制辦公室</a>
+									
+									
+									
+								
+							
+							
+							
+							
+
+        				
+ 							
+							
+								
+									
+									
+										<a href="footer/2018110216150226800000000000011.html">客戶資料保密措施</a>
+									
+									
+									
+									
+								
+							
+							
+							
+							
+
+        				
+ 							
+							
+							
+								<a href="footer/list167e32fabb300000cfa6dab91c882d1.html">隱私權保護聲明</a>
+							
+							
+							
+
+        				
+ 							
+							
+								
+									
+									
+									
+										<a href="https://www.sinopac.com/sitemap.html" target="_self">網站導覽</a>
+									
+									
+									
+								
+							
+							
+							
+							
+
+        				
+ 							
+							
+								
+									
+									
+										<a href="footer/20220607170846759000000000000718.html">社群媒體</a>
+									
+									
+									
+									
+								
+							
+							
+							
+							
+
+        				
+                    </div>
+                	<ul class="f_copy">
+                    	<li>©永豐金控版權所有</li>
+                        <li><a href="https://www.sinopac.com/upload/event/footer/browser.html" target="_blank" rel="noreferrer noopener">瀏覽器建議</a>/解析度1024*768</li>
+                        <li><a href="https://bank.sinopac.com/mma8/bank/service/service-index.html" target="_blank" rel="noreferrer noopener">客服中心</a></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+        <nav id="menu">
+            	<ul>
+            		
+            			
+            				
+            			
+            			 
+            		
+            		
+            		
+            			
+	                	<li>
+	                		
+                    			
+                    		
+                                
+                                    
+                                        
+                                    	
+                                    	
+                                    	<a href="about.html">關於永豐金控</a>
+                                    	
+                                    	
+                                    
+                                    
+                                
+	                        	<ul>
+	                        		
+                            		
+                            	
+										
+												
+											
+												
+												
+														
+																									
+													
+														<li><a href="about/20211210153412288343.html">
+															關於我們</a>
+														</li>													
+													
+												
+	                            		
+										
+	          						 
+	          						 
+                            	
+										
+												
+											
+												
+												
+														
+																									
+													
+														<li><a href="about/20211210153412366384.html">
+															北臺風光圖簡介</a>
+														</li>													
+													
+												
+	                            		
+										
+	          						 
+	          						 
+                            	
+										
+												
+											
+												
+												
+														
+																									
+													
+														<li><a href="about/20211210153412366326.html">
+															企業識別</a>
+														</li>													
+													
+												
+	                            		
+										
+	          						 
+	          						 
+                            	
+										
+												
+											
+												
+												
+														
+																									
+													
+														<li><a href="about/20211210153412382063.html">
+															經營團隊</a>
+														</li>													
+													
+												
+	                            		
+										
+	          						 
+	          						 
+                            	
+										
+												
+											
+										
+											<li><span>子公司成員</span>
+													
+													  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="about/20211210153412507506/20211210153412522305.html">
+																									永豐銀行
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="about/20211210153412507506/20211210153412538241.html">
+																									永豐金證券
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="about/20211210153412507506/20250930201806908255.html">
+																									京城銀行
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="about/20211210153412507506/20211210153412538092.html">
+																									永豐金租賃
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="about/20211210153412507506/20211210153412554789.html">
+																									永豐投信
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="about/20211210153412507506/20211210153412554888.html">
+																									永豐創投
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							
+												
+											</li>
+											
+										
+	          						 
+	          						 
+	          						 
+	          						  
+	                            </ul>
+	                           
+                    		
+	                    </li>
+	                    
+                    
+            			
+	                	<li>
+	                		
+                    			
+                    		
+                                
+                                    
+                                        
+                                    	
+                                    	<a href="esg/index.html" target="_blank" rel="noreferrer noopener">企業永續發展</a>
+                                    	
+                                    	
+                                    	
+                                    
+                                    
+                                
+	                        	<ul>
+	                        		
+                            		
+	          						 
+	          						  
+	                            </ul>
+	                           
+                    		
+	                    </li>
+	                    
+                    
+            			
+	                	<li>
+	                		
+                    			
+                    		
+                                
+                                    
+                                        
+                                    	
+                                    	
+                                    	<a href="governance.html">公司治理</a>
+                                    	
+                                    	
+                                    
+                                    
+                                
+	                        	<ul>
+	                        		
+                            		
+                            	
+										
+												
+											
+										
+											<li><span>公司治理</span>
+													
+													  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153436460006/20211210153436476792.html">
+																									公司治理政策
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153436460006/20211210153436476329.html">
+																									公司治理架構
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																					
+																					<ul>	
+																						<li>
+																							<a href="https://www.sinopac.com/upload/event/governance_pdf/公司治理運作情形.pdf" target="_blank">
+																								公司治理運作情形
+																							</a>
+																						</li>
+																					</ul>
+																														
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							
+												
+											</li>
+											
+										
+	          						 
+	          						 
+                            	
+										
+												
+											
+										
+											<li><span>董事會</span>
+													
+													  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153437929523/20211210153437945437.html">
+																									董事會成員名單
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153437929523/20211210153438380324.html">
+																									獨立董事選任資訊
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153437929523/20211210153438540338.html">
+																									董事會多元化及獨立性
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																					
+																					<ul>	
+																						<li>
+																							<a href="http://mops.twse.com.tw/mops/web/t100sb07" target="_blank">
+																								董事會出席情形
+																							</a>
+																						</li>
+																					</ul>
+																														
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153437929523/20211210153438700516.html">
+																									董事會重要決議
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153437929523/20211210153439226064.html">
+																									董事會績效評估
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153437929523/20211210153439226969.html">
+																									董事進修與訓練情形
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153437929523/20211210153439241575.html">
+																									董事會成員及重要管理階層之接班規劃
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153437929523/20211210153439241519.html">
+																									獨立董事信箱
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							
+												
+											</li>
+											
+										
+	          						 
+	          						 
+                            	
+										
+												
+											
+										
+											<li><span>功能性委員會</span>
+													
+													  
+														   
+														
+														
+															
+																
+																<div class="tit">
+																		審計委員會
+																</div>
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																		<ul>
+																		
+																		
+																			
+																													
+																														
+																					
+																						
+																						
+																							<li >												                                    		
+													                                    		<a href="governance/20211210153439351942/20211210153439366491/20211210153439382974.html">
+																									委員名單
+																								</a>
+																							</li>
+																						
+																						
+																				
+																			
+								          								
+																		
+																			
+																													
+																														
+																					
+																						
+																						
+																							<li >												                                    		
+													                                    		<a href="governance/20211210153439351942/20211210153439366491/20211210153439382819.html">
+																									運作情形
+																								</a>
+																							</li>
+																						
+																						
+																				
+																			
+								          								
+																		
+																			
+																													
+																														
+																					
+																						
+																						
+																							<li >												                                    		
+													                                    		<a href="governance/20211210153439351942/20211210153439366491/20211210153439398194.html">
+																									獨立董事與內部稽核主管及會計師之溝通情形
+																								</a>
+																							</li>
+																						
+																						
+																				
+																			
+								          								
+								          								</ul>
+																	
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+																
+																<div class="tit">
+																		薪資報酬委員會
+																</div>
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																		<ul>
+																		
+																		
+																			
+																													
+																														
+																					
+																						
+																						
+																							<li >												                                    		
+													                                    		<a href="governance/20211210153439351942/20211210153439398946/20211210153439413194.html">
+																									委員名單
+																								</a>
+																							</li>
+																						
+																						
+																				
+																			
+								          								
+																		
+																			
+																													
+																														
+																					
+																						
+																						
+																							<li >												                                    		
+													                                    		<a href="governance/20211210153439351942/20211210153439398946/20211210153439413455.html">
+																									運作情形
+																								</a>
+																							</li>
+																						
+																						
+																				
+																			
+								          								
+																		
+																			
+																													
+																														
+																					
+																						
+																						
+																							<li >												                                    		
+													                                    		<a href="governance/20211210153439351942/20211210153439398946/20211210153439429814.html">
+																									董事、總經理及副總經理酬金暨給付政策說明
+																								</a>
+																							</li>
+																						
+																						
+																				
+																			
+								          								
+								          								</ul>
+																	
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+																
+																<div class="tit">
+																		誠信經營委員會
+																</div>
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																		<ul>
+																		
+																		
+																			
+																													
+																														
+																					
+																						
+																						
+																							<li >												                                    		
+													                                    		<a href="governance/20211210153439351942/20211210153439445435/20211210153439445728.html">
+																									委員名單
+																								</a>
+																							</li>
+																						
+																						
+																				
+																			
+								          								
+																		
+																			
+																													
+																														
+																					
+																						
+																						
+																							<li >												                                    		
+													                                    		<a href="governance/20211210153439351942/20211210153439445435/20211210153439460911.html">
+																									運作情形
+																								</a>
+																							</li>
+																						
+																						
+																				
+																			
+								          								
+																		
+																			
+																					
+																					<li>
+																						
+																						<a href="http://www.sinopac.com/upload/event/committee_pdf/履行誠信經營情形.pdf" target="_blank">
+																							履行誠信經營情形
+																						</a>
+																					</li>
+																													
+																				
+																			
+								          								
+								          								</ul>
+																	
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+																
+																<div class="tit">
+																		永續發展委員會
+																</div>
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																		<ul>
+																		
+																		
+																			
+																													
+																														
+																					
+																						
+																						
+																							<li >												                                    		
+													                                    		<a href="governance/20211210153439351942/20240709094920390936/20240709095131750504.html">
+																									委員名單
+																								</a>
+																							</li>
+																						
+																						
+																				
+																			
+								          								
+																		
+																			
+																													
+																														
+																					
+																						
+																						
+																							<li >												                                    		
+													                                    		<a href="governance/20211210153439351942/20240709094920390936/20240709095410206800.html">
+																									運作情形
+																								</a>
+																							</li>
+																						
+																						
+																				
+																			
+								          								
+								          								</ul>
+																	
+																	
+																
+															
+														
+														
+														
+														
+				          							
+												
+											</li>
+											
+										
+	          						 
+	          						 
+                            	
+										
+												
+											
+										
+											<li><span>風險管理</span>
+													
+													  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153439585298/20211210153439601096.html">
+																									風險管理政策與程序
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153439585298/20211210153439601400.html">
+																									風險治理及管理組織架構
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153439585298/20211210153439616224.html">
+																									風險管理運作及執行情形
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							
+												
+											</li>
+											
+										
+	          						 
+	          						 
+                            	
+										
+												
+											
+										
+											<li><span>內部控制及稽核制度</span>
+													
+													  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153440850079/20211210153440101275.html">
+																									內部稽核組織架構
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153440850079/20211210153440101475.html">
+																									內部稽核之運作
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153440850079/20211210153440117810.html">
+																									內部控制制度聲明書
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							
+												
+											</li>
+											
+										
+	          						 
+	          						 
+                            	
+										
+												
+											
+										
+											<li><span>檢舉制度</span>
+													
+													  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153440195136/20211210153440195594.html">
+																									檢舉制度說明
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																					
+																					<ul>	
+																						<li>
+																							<a href="https://www.sinopac.com/upload/event/whistleblowing_pdf/Whistleblowing_Policy_2024c.pdf" target="_blank">
+																								檢舉案件處理辦法
+																							</a>
+																						</li>
+																					</ul>
+																														
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							
+												
+											</li>
+											
+										
+	          						 
+	          						 
+                            	
+										
+												
+											
+										
+											<li><span>智慧財產管理</span>
+													
+													  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153440288501/20240619103214500047.html">
+																									智慧財產管理政策
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153440288501/20240619103345329080.html">
+																									智慧財產管理目標
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153440288501/20240619104451938427.html">
+																									智慧財產管理計畫暨執行情形
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							
+												
+											</li>
+											
+										
+	          						 
+	          						 
+                            	
+										
+												
+											
+										
+											<li><span>其他揭露事項</span>
+													
+													  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153440320125/20211210153440335203.html">
+																									同一人或同一關係人持股申報宣導
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																					
+																					<ul>	
+																						<li>
+																							<a href="https://www.sinopac.com/upload/event/load/稅務治理報告_2025.pdf" target="_blank">
+																								跨國企業集團於各租稅管轄區之所得、稅負及營運活動分配概況
+																							</a>
+																						</li>
+																					</ul>
+																														
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																					
+																					<ul>	
+																						<li>
+																							<a href="https://www.moj.gov.tw/cp-23-109450-4ad2a-001.html" target="_blank">
+																								法務部廉政署「企業誠信治理暨反貪腐、反洗錢」宣導短片
+																							</a>
+																						</li>
+																					</ul>
+																														
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																					
+																					<ul>	
+																						<li>
+																							<a href="https://www.amlo.moj.gov.tw/1461/31062/1490/Lpsimplelist" target="_blank">
+																								行政院洗錢防制辦公室「洗錢防制」宣導短片
+																							</a>
+																						</li>
+																					</ul>
+																														
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																					
+																					<ul>	
+																						<li>
+																							<a href="https://3rduncac.tw" target="_blank">
+																								中華民國聯合國反貪腐公約第三次國家報告國際審查會議
+																							</a>
+																						</li>
+																					</ul>
+																														
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							
+												
+											</li>
+											
+										
+	          						 
+	          						 
+                            	
+										
+												
+											
+										
+											<li><span>重要規章及辦法</span>
+													
+													  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153440366633/20211210153440382877.html">
+																									公司治理
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153440366633/20211210153440632553.html">
+																									董事會
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153440366633/20211210153440742995.html">
+																									功能性委員會
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153440366633/20211210153440851025.html">
+																									資訊安全
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153440366633/20211210153440913275.html">
+																									內部控制及稽核制度
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="governance/20211210153440366633/20260803103458286248.html">
+																									運用人工智慧管理政策
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							
+												
+											</li>
+											
+										
+	          						 
+	          						 
+	          						 
+	          						  
+	                            </ul>
+	                           
+                    		
+	                    </li>
+	                    
+                    
+            			
+	                	<li>
+	                		
+                    			
+                    		
+                                
+                                    
+                                        
+                                    	
+                                    	
+                                    	<a href="investors.html">投資人訊息</a>
+                                    	
+                                    	
+                                    
+                                    
+                                
+	                        	<ul>
+	                        		
+                            		
+                            	
+										
+												
+											
+										
+											<li><span>財務資訊</span>
+													
+													  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="investors/20211210153454773946/20211210153454804513.html">
+																									當期營運資訊
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="investors/20211210153454773946/20211210153454804214.html">
+																									公司年報
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="investors/20211210153454773946/20211210153455210080.html">
+																									信用評等
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="investors/20211210153454773946/20211210153455226403.html">
+																									公開說明書
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="investors/20211210153454773946/20211210153455304077.html">
+																									財務報表
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="investors/20211210153454773946/20211210153456335969.html">
+																									依金融控股公司法第四十六條規定應公告事項
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							
+												
+											</li>
+											
+										
+	          						 
+	          						 
+                            	
+										
+												
+											
+										
+											<li><span>投資人訊息</span>
+													
+													  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="investors/20211210153457585149/20211210153457601642.html">
+																									公司簡介
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="investors/20211210153457585149/20211210153457695412.html">
+																									活動訊息與簡報
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="investors/20211210153457585149/20211210153458742624.html">
+																									重要公告
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							
+												
+											</li>
+											
+										
+	          						 
+	          						 
+                            	
+										
+												
+											
+										
+											<li><span>股務資訊</span>
+													
+													  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="investors/20211210153456867633/20211210153457540495.html">
+																									股價觀測站
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="investors/20211210153456867633/20211210153457700590.html">
+																									股東會訊息
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="investors/20211210153456867633/20211210153457850874.html">
+																									主要股東名單
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="investors/20211210153456867633/20211210153457850914.html">
+																									股東會相關資料
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							  
+														   
+														
+														
+															
+															
+														
+														                    	
+														
+															
+															
+																	
+																													
+																	
+																	
+																																		
+																			
+																			
+																				
+																														
+																															
+																						
+																							
+																							
+																							<ul>
+																								<li >
+													                                    		
+													                                    		<a href="investors/20211210153456867633/20211210153457585729.html">
+																									股務服務中心
+																								</a>
+																							</li>
+																							</ul>
+																							
+																							
+																					
+																				
+																			
+																		
+																	
+																
+															
+														
+														
+														
+														
+				          							
+												
+											</li>
+											
+										
+	          						 
+	          						 
+                            	
+										
+												
+											
+												
+												
+														
+																									
+													
+														<li><a href="investors/20211210153501700321.html">
+															投資人常見問答</a>
+														</li>													
+													
+												
+	                            		
+										
+	          						 
+	          						 
+                            	
+										
+												
+											
+												
+												
+														
+																									
+													
+														<li><a href="investors/20220914111403899612.html">
+															聯絡窗口</a>
+														</li>													
+													
+												
+	                            		
+										
+	          						 
+	          						 
+	          						 
+	          						  
+	                            </ul>
+	                           
+                    		
+	                    </li>
+	                    
+                    
+            			
+	                	<li>
+	                		
+                    			
+                    				
+                     				<a href="News/20220503183151553480.html">新聞中心</a>
+                    			
+                    		
+                    		
+                    		
+	                    </li>
+	                    
+                    
+            			
+	                	<li>
+	                		
+                    			
+                    				
+                     				<a href="honor/20210729122354352000000000000054.html">專業殊榮</a>
+                    			
+                    		
+                    		
+                    		
+	                    </li>
+	                    
+                    
+            			
+	                	<li>
+	                		
+                    			
+                    				
+                     				<a href="stakeholders/20170210145654630000000000000426.html">利害關係人</a>
+                    			
+                    		
+                    		
+                    		
+	                    </li>
+	                    
+                        
+                    <li><a href="footer/list15bf71e999300000c3d784846533951.html">法定公開揭露事項</a></li>
+                    <li><a href="https://careers.sinopac.com" target="_blank">菁英招募</a></li>
+                    <li><a href="en/index.html">English</a></li>
+                </ul>
+        </nav>
+<script>
+var isViewLinkEnable = $.trim("true")=="true";
+var isViewLinkLeftEnable = true;
+
+const getParents = (el,checkFlag) => {
+    for (var parents = []; el; el = el.parentNode) {
+        // parents.push(el);
+        if (el.className =="left-side") {
+            checkFlag = true;
+            break;
+        } else {
+            checkFlag = false;
+        }
+    }
+
+    // return parents;
+};
+
+$(document).on("click", "a", function() {
+    console.log();
+	if(!isViewLinkEnable){//for cms preview.
+        if (!isViewLinkLeftEnable) {
+            let checkFlag =false;
+            getParents(this,checkFlag)
+              if (checkFlag ) {
+                  return true;
+              }
+        } else  {
+            return false;
+        }
+
+	}
+});
+
+
+
+//開圖
+var imgs = $(".edit_box img");
+imgs.wrap('<div class="mag_img"></div>');
+imgs.each(function(index) {
+    var src = $(this).attr("src");
+    $(this).parent().prepend('<a href="'+src+'" target="_blank"></a>');
+});
+</script>
+
+
+    <script>
+        var mySwiper = $('.swiper-container').swiper({
+            pagination: '.swiper-pagination',
+            paginationClickable: true,
+            spaceBetween: 0,
+            centeredSlides: true,
+            autoplay: 8000,
+            autoplayDisableOnInteraction: false
+        });
+        $('.swiper-container').hover(function(){
+            mySwiper.stopAutoplay();
+            return false
+        },function(){
+            mySwiper.startAutoplay();
+            return false
+        });
+        var myswiper = new Swiper('.in_ban_m-container', {
+            pagination: '.in_ban_m-pagination',
+            paginationClickable: true,
+            spaceBetween: 0,
+            centeredSlides: true,
+            autoplay: 8000,
+            autoplayDisableOnInteraction: false
+        });
+        //mobile open select
+        if(isMobile){
+            $("div.sel_typ").click(function(){
+                $(this).find("ul").css("display","block");
+            });
+            $(document).click(function(event) {
+                var selector = $(event.target).is("span") ? $(event.target).parent(): $(event.target);
+                if (!selector.is("div.sel_typ")) {
+                    $("div.sel_typ ul").css("display","none");
+                }
+            });
+        }
+
+    </script>
+
+
+
+</body>
+</html>
