@@ -406,4 +406,235 @@ export const mockCards: CreditCard[] = [
       { id: 'r23', storeId: 'all', paymentMethod: 'applepay',  extraRate: 1.0, monthlyCap: 0, description: 'Apple Pay 指定通路 2.5%（無上限）',  isLoginRequired: false, excludedStoreIds: ['s1'] },
     ]
   },
+
+  // ── 玉山 Unicard ─────────────────────────────────────────────
+  {
+    id: 'c13',
+    name: '玉山 Unicard',
+    bank: '玉山銀行',
+    imageUrl: '',
+    baseRate: 1.0,
+    overseasBaseRate: 1.0,
+    excludedBaseStoreIds: ['s1'],
+    plans: ['簡單選', '任意選', 'UP選'],
+    planDetails: [
+      { name: '簡單選', description: '百大指定通路最高 3%', maxRate: 3.0, icon: '✨' },
+      { name: '任意選', description: '自選 8 大通路最高 3.5%', maxRate: 3.5, icon: '🎯' },
+      { name: 'UP選', description: '指定任務達成最高 4.5%', maxRate: 4.5, icon: '🚀' },
+    ],
+    rewards: [
+      { id: 'uni_1', storeId: 'all', paymentMethod: 'all', extraRate: 2.0, monthlyCap: 1000, description: '簡單選指定通路 3%', isLoginRequired: false, requiredPlan: '簡單選', excludedStoreIds: ['s1'] },
+      { id: 'uni_2', storeId: 'all', paymentMethod: 'all', extraRate: 2.5, monthlyCap: 1000, description: '任意選指定通路 3.5%', isLoginRequired: false, requiredPlan: '任意選', excludedStoreIds: ['s1'] },
+      { id: 'uni_3', storeId: 'all', paymentMethod: 'all', extraRate: 3.5, monthlyCap: 2000, description: 'UP選指定通路 4.5%', isLoginRequired: false, requiredPlan: 'UP選', excludedStoreIds: ['s1'] },
+    ]
+  },
+
+  // ── 台新 玫瑰Giving卡 ────────────────────────────────────────
+  {
+    id: 'c14',
+    name: '台新 玫瑰Giving卡',
+    bank: '台新銀行',
+    imageUrl: '',
+    baseRate: 1.0,
+    overseasBaseRate: 3.0,
+    excludedBaseStoreIds: ['s1', 's2'],
+    rewards: [
+      { id: 'rg_1', storeId: 'all', paymentMethod: 'all', extraRate: 2.0, daysOfWeek: [0, 6], isHolidayOnly: true, monthlyCap: 3000, description: '國內節假日最高 3%（需台新帳戶扣繳）', isLoginRequired: true, excludedStoreIds: ['s1', 's2'] },
+    ]
+  },
+
+  // ── 聯邦 賴點卡 ──────────────────────────────────────────────
+  {
+    id: 'c15',
+    name: '聯邦 賴點卡',
+    bank: '聯邦銀行',
+    imageUrl: '',
+    baseRate: 1.0,
+    overseasBaseRate: 2.5,
+    excludedBaseStoreIds: ['s1'],
+    rewards: [
+      { id: 'lp_1', storeId: 'all', paymentMethod: 'linepay', extraRate: 0.5, monthlyCap: 0, description: '綁定自動扣繳國內 1.5% LINE POINTS（無上限）', isLoginRequired: true, excludedStoreIds: ['s1'] },
+      { id: 'lp_2', storeId: 's3', paymentMethod: 'all', extraRate: 4.0, monthlyCap: 300, description: '偶數日指定藥妝加碼', isLoginRequired: true },
+    ]
+  },
+
+  // ── 永豐 55688聯名卡 ─────────────────────────────────────────
+  {
+    id: 'c16',
+    name: '永豐 55688聯名卡',
+    bank: '永豐銀行',
+    imageUrl: '',
+    baseRate: 1.0,
+    overseasBaseRate: 2.0,
+    excludedBaseStoreIds: ['s1'],
+    rewards: [
+      { id: 't55688_1', storeId: 'all', paymentMethod: 'all', extraRate: 2.0, monthlyCap: 300, description: '當月搭車享一般消費最高 3% T Points', isLoginRequired: true, excludedStoreIds: ['s1'] },
+    ]
+  },
+
+  // ── 匯豐 匯鑽卡 ──────────────────────────────────────────────
+  {
+    id: 'c17',
+    name: '匯豐 匯鑽卡',
+    bank: '匯豐銀行',
+    imageUrl: '',
+    baseRate: 1.0,
+    overseasBaseRate: 1.0,
+    excludedBaseStoreIds: ['s1'],
+    rewards: [
+      { id: 'hsbc_d1', storeId: 'all', paymentMethod: 'jkopay', extraRate: 2.0, monthlyCap: 2000, description: '指定行動支付（街口/PAYPAL等）最高 3%（達成門檻可翻倍 6%）', isLoginRequired: false, excludedStoreIds: ['s1'] },
+    ]
+  },
+
+  // ── 匯豐 現金回饋御璽卡 ──────────────────────────────────────
+  {
+    id: 'c18',
+    name: '匯豐 現金回饋御璽卡',
+    bank: '匯豐銀行',
+    imageUrl: '',
+    baseRate: 1.22,
+    overseasBaseRate: 2.22,
+    excludedBaseStoreIds: ['s1'],
+    rewards: []
+  },
+
+  // ── 兆豐 e秒刷鈦金卡 ─────────────────────────────────────────
+  {
+    id: 'c19',
+    name: '兆豐 e秒刷鈦金卡',
+    bank: '兆豐銀行',
+    imageUrl: '',
+    baseRate: 0.5,
+    overseasBaseRate: 0.5,
+    excludedBaseStoreIds: ['s1'],
+    rewards: [
+      { id: 'mega_e1', storeId: 'all', paymentMethod: 'applepay', extraRate: 2.5, monthlyCap: 200, description: '網購/行動支付最高 3%（電子帳單+自動扣繳）', isLoginRequired: true, excludedStoreIds: ['s1'] },
+    ]
+  },
+
+  // ── 第一銀行 iLEO信用卡 ──────────────────────────────────────
+  {
+    id: 'c20',
+    name: '第一銀行 iLEO信用卡',
+    bank: '第一銀行',
+    imageUrl: '',
+    baseRate: 0.5,
+    overseasBaseRate: 2.0,
+    excludedBaseStoreIds: ['s1'],
+    rewards: [
+      { id: 'ileo_1', storeId: 'all', paymentMethod: 'linepay', extraRate: 2.5, monthlyCap: 500, description: '指定行動支付（LINE Pay/台灣Pay等）最高 3%', isLoginRequired: true, excludedStoreIds: ['s1'] },
+      { id: 'ileo_2', storeId: 'all', paymentMethod: 'taiwanpay', extraRate: 3.5, monthlyCap: 500, description: '台灣Pay 綁定加碼最高 4%', isLoginRequired: true, excludedStoreIds: ['s1'] },
+    ]
+  },
+
+  // ── 華南 SnY信用卡 ───────────────────────────────────────────
+  {
+    id: 'c21',
+    name: '華南 SnY信用卡',
+    bank: '華南銀行',
+    imageUrl: '',
+    baseRate: 0.5,
+    overseasBaseRate: 1.0,
+    excludedBaseStoreIds: ['s1'],
+    rewards: [
+      { id: 'sny_1', storeId: 'all', paymentMethod: 'linepay', extraRate: 4.5, monthlyCap: 300, description: '指定行動支付最高 5%（需達當月消費門檻）', isLoginRequired: true, excludedStoreIds: ['s1'] },
+      { id: 'sny_2', storeId: 'all', paymentMethod: 'jkopay', extraRate: 4.5, monthlyCap: 300, description: '街口支付最高 5%（需達當月消費門檻）', isLoginRequired: true, excludedStoreIds: ['s1'] },
+    ]
+  },
+
+  // ── 彰化銀行 My樂現金回饋卡 ──────────────────────────────────
+  {
+    id: 'c22',
+    name: '彰銀 My樂現金回饋卡',
+    bank: '彰化銀行',
+    imageUrl: '',
+    baseRate: 0.5,
+    overseasBaseRate: 1.0,
+    excludedBaseStoreIds: ['s1'],
+    rewards: [
+      { id: 'chb_1', storeId: 'all', paymentMethod: 'linepay', extraRate: 3.0, monthlyCap: 200, description: '指定行動支付（LINE Pay/台灣Pay等）登錄加碼', isLoginRequired: true, excludedStoreIds: ['s1'] },
+      { id: 'chb_2', storeId: 'all', paymentMethod: 'taiwanpay', extraRate: 3.0, monthlyCap: 200, description: '台灣Pay 登錄加碼最高 3.5%', isLoginRequired: true, excludedStoreIds: ['s1'] },
+    ]
+  },
+
+  // ── 遠東商銀 樂家+卡 ─────────────────────────────────────────
+  {
+    id: 'c23',
+    name: '遠東 樂家+卡',
+    bank: '遠東商銀',
+    imageUrl: '',
+    baseRate: 0.5,
+    overseasBaseRate: 2.5,
+    excludedBaseStoreIds: ['s1'],
+    rewards: [
+      { id: 'feib_1', storeId: 'all', storeCategory: '超市', paymentMethod: 'physical', extraRate: 4.5, monthlyCap: 500, description: '指定超市/量販/寵物最高 5%', isLoginRequired: true },
+    ]
+  },
+
+  // ── 凱基 魔BUY卡 ─────────────────────────────────────────────
+  {
+    id: 'c24',
+    name: '凱基 魔BUY卡',
+    bank: '凱基銀行',
+    imageUrl: '',
+    baseRate: 0.7,
+    overseasBaseRate: 0.7,
+    excludedBaseStoreIds: ['s1'],
+    rewards: [
+      { id: 'kgi_1', storeId: 'all', paymentMethod: 'linepay', extraRate: 3.3, monthlyCap: 300, description: '指定行動支付（LINE Pay/街口/Apple Pay等）登錄最高 4%', isLoginRequired: true, excludedStoreIds: ['s1'] },
+      { id: 'kgi_2', storeId: 'all', paymentMethod: 'applepay', extraRate: 3.3, monthlyCap: 300, description: 'Apple Pay 登錄最高 4%', isLoginRequired: true, excludedStoreIds: ['s1'] },
+    ]
+  },
+
+  // ── 樂天信用卡 Panda J卡 ─────────────────────────────────────
+  {
+    id: 'c25',
+    name: '樂天 Panda J卡',
+    bank: '樂天信用卡',
+    imageUrl: '',
+    baseRate: 0.5,
+    overseasBaseRate: 1.5,
+    excludedBaseStoreIds: ['s1'],
+    rewards: [
+      { id: 'rakuten_1', storeId: 'overseas:JP', paymentMethod: 'physical', extraRate: 3.5, monthlyCap: 500, description: '日本/韓國/泰國實體最高 5%', isLoginRequired: true },
+    ]
+  },
+
+  // ── 王道銀行 簽帳金融卡 ──────────────────────────────────────
+  {
+    id: 'c26',
+    name: '王道銀行 簽帳金融卡',
+    bank: '王道銀行',
+    imageUrl: '',
+    baseRate: 1.0,
+    overseasBaseRate: 1.0,
+    excludedBaseStoreIds: ['s1'],
+    rewards: [
+      { id: 'obank_1', storeId: 'all', paymentMethod: 'linepay', extraRate: 2.0, monthlyCap: 300, description: '指定行動支付加碼回饋', isLoginRequired: true, excludedStoreIds: ['s1'] },
+    ]
+  },
+
+  // ── 上海商銀 小小兵回饋卡 ────────────────────────────────────
+  {
+    id: 'c27',
+    name: '上海商銀 小小兵回饋卡',
+    bank: '上海商銀',
+    imageUrl: '',
+    baseRate: 1.234,
+    overseasBaseRate: 2.234,
+    excludedBaseStoreIds: ['s1'],
+    rewards: []
+  },
+
+  // ── 渣打 LINE Bank 聯名卡 ────────────────────────────────────
+  {
+    id: 'c28',
+    name: '渣打 LINE Bank 聯名卡',
+    bank: '渣打銀行',
+    imageUrl: '',
+    baseRate: 1.0,
+    overseasBaseRate: 2.5,
+    excludedBaseStoreIds: ['s1'],
+    rewards: []
+  },
 ];

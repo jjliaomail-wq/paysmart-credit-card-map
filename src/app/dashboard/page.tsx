@@ -5,19 +5,22 @@ import { useCardStore } from "@/store/useCardStore";
 import { mockCards, mobilePayments, CreditCard, CardReward, PaymentMethod } from "@/data/mockData";
 import { getMergedCards } from "@/utils/cardUtils";
 import { CardPlanComparison } from "@/components/features/CardPlanComparison";
+import { CardAvatar } from "@/components/ui/CardAvatar";
 import {
   CheckCircle2, ArrowLeft, Settings, Smartphone, ChevronDown, ChevronUp,
   Search, X, Loader2, Sparkles, AlertTriangle, Plus, Wallet,
-  CreditCard as CreditCardIcon, Trash2, ChevronRight, Check
+  CreditCard as CreditCardIcon, Trash2, ChevronRight, Check, KeyRound
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 const TAIWAN_BANKS = [
   "中國信託", "國泰世華", "玉山銀行", "台北富邦", "台新銀行",
-  "聯邦銀行", "星展銀行", "永豐銀行", "第一銀行", "兆豐銀行",
-  "華南銀行", "彰化銀行", "花旗銀行", "上海商銀", "遠東商銀",
-  "自訂銀行"
+  "永豐銀行", "聯邦銀行", "星展銀行", "匯豐銀行", "兆豐銀行",
+  "第一銀行", "華南銀行", "彰化銀行", "合作金庫", "土地銀行",
+  "臺灣企銀", "臺灣銀行", "上海商銀", "遠東商銀", "凱基銀行",
+  "新光銀行", "王道銀行", "樂天信用卡", "渣打銀行", "陽信銀行",
+  "美國運通", "自訂銀行"
 ];
 
 interface AICardPreview {
@@ -46,6 +49,7 @@ export default function DashboardPage() {
     addNewCard,
     deleteCard,
     geminiApiKey,
+    setGeminiApiKey,
     geminiQuotaExceeded,
     setGeminiQuotaExceeded,
     googleMapsQuotaExceeded,
@@ -57,6 +61,9 @@ export default function DashboardPage() {
   const [addingBank, setAddingBank] = useState<string | null>(null);
   const [newCardName, setNewCardName] = useState("");
   const [isManualSearchingAI, setIsManualSearchingAI] = useState(false);
+  const [localSearch, setLocalSearch] = useState("");
+  const [inlineGeminiKey, setInlineGeminiKey] = useState("");
+  const [showInlineKeyInput, setShowInlineKeyInput] = useState(false);
 
   // AI smart search state
   const [aiQuery, setAiQuery] = useState("");
@@ -65,10 +72,21 @@ export default function DashboardPage() {
   const [aiError, setAiError] = useState<string | null>(null);
 
   // Section collapse
-  const [showAddSection, setShowAddSection] = useState(false);
+  const [showAddSection, setShowAddSection] = useState(ownedCardIds.length === 0);
 
   // Combine mock cards and custom cards
   const allCards = getMergedCards(mockCards, customCards);
+  const trimmedSearch = localSearch.trim().toLowerCase();
+  const filteredCards = trimmedSearch
+    ? allCards.filter(
+        (c) =>
+          c.name.toLowerCase().includes(trimmedSearch) ||
+          c.bank.toLowerCase().includes(trimmedSearch)
+      )
+    : [];
+  const filteredBanks = trimmedSearch
+    ? TAIWAN_BANKS.filter((b) => b.toLowerCase().includes(trimmedSearch))
+    : TAIWAN_BANKS;
 
   const ownedCards = ownedCardIds.map((id) => allCards.find((c) => c.id === id)).filter(Boolean) as (CreditCard & { selectedPlan?: string })[];
 
@@ -412,10 +430,144 @@ export default function DashboardPage() {
 
             {/* 提示：沒設定 API key */}
             {(!geminiApiKey || geminiQuotaExceeded) && (
-              <div className="flex items-center gap-3 p-3.5 bg-muted/30 border border-dashed border-border rounded-xl text-xs text-muted-foreground">
-                <Sparkles className="w-4 h-4 flex-shrink-0 text-indigo-400" />
-                <span>設定 Gemini API 金鑰後，可輸入關鍵字讓 AI 自動搜尋並填寫卡片資訊。</span>
-                <Link href="/profile" className="text-primary font-bold whitespace-nowrap hover:underline">設定 →</Link>
+              <div className="p-3.5 bg-indigo-500/5 border border-dashed border-indigo-500/30 rounded-xl text-xs space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Sparkles className="w-4 h-4 flex-shrink-0 text-indigo-500" />
+                    <span>
+                      {geminiQuotaExceeded
+                        ? "Gemini API 配額已達上限，請更換新的金鑰以繼續使用 AI 搜尋。"
+                        : "設定 Gemini API 金鑰後，輸入任何卡名即可讓 AI 自動搜尋回饋並新增。"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <button
+                      onClick={() => setShowInlineKeyInput(!showInlineKeyInput)}
+                      className="px-2.5 py-1.5 rounded-lg bg-indigo-500 text-white font-bold hover:bg-indigo-600 transition-colors flex items-center gap-1"
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                      立即填入
+                    </button>
+                    <Link href="/profile" className="text-primary font-bold whitespace-nowrap hover:underline">
+                      設定頁 →
+                    </Link>
+                  </div>
+                </div>
+                {showInlineKeyInput && (
+                  <div className="flex gap-2 pt-1">
+                    <input
+                      type="password"
+                      value={inlineGeminiKey}
+                      onChange={(e) => setInlineGeminiKey(e.target.value)}
+                      placeholder="貼上 Gemini API Key (AIza...)"
+                      className="flex-1 h-9 px-3 rounded-lg border border-border bg-background text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                    />
+                    <button
+                      onClick={() => {
+                        if (!inlineGeminiKey.trim()) return;
+                        setGeminiApiKey(inlineGeminiKey.trim());
+                        setInlineGeminiKey("");
+                        setShowInlineKeyInput(false);
+                      }}
+                      disabled={!inlineGeminiKey.trim()}
+                      className="px-3 h-9 rounded-lg bg-primary text-primary-foreground font-bold text-xs disabled:opacity-50"
+                    >
+                      儲存
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ── 快速搜尋內建卡片 / 銀行 ── */}
+            <div className="relative">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+              <input
+                type="text"
+                value={localSearch}
+                onChange={(e) => setLocalSearch(e.target.value)}
+                placeholder={`搜尋銀行或信用卡（目前內建 ${TAIWAN_BANKS.length - 1} 家銀行、${allCards.length} 張卡）`}
+                className="w-full h-11 pl-10 pr-9 rounded-xl border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+              />
+              {localSearch && (
+                <button
+                  onClick={() => setLocalSearch("")}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            {trimmedSearch && (
+              <div className="space-y-2 p-3 bg-muted/20 border border-border rounded-2xl">
+                <p className="text-xs font-bold text-muted-foreground">
+                  搜尋「{localSearch.trim()}」找到 {filteredCards.length} 張卡片
+                </p>
+                {filteredCards.length > 0 ? (
+                  <div className="space-y-2">
+                    {filteredCards.map((card) => {
+                      const isOwned = ownedCardIds.includes(card.id);
+                      return (
+                        <div
+                          key={card.id}
+                          className={`flex items-center p-3 border rounded-xl transition-all ${
+                            isOwned ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-card hover:bg-muted/30"
+                          }`}
+                        >
+                          <div
+                            className="w-12 h-8 rounded-md bg-muted overflow-hidden flex-shrink-0 shadow-sm cursor-pointer"
+                            onClick={() => router.push(`/dashboard/card/${card.id}`)}
+                          >
+                            <CardAvatar bank={card.bank} name={card.name} imageUrl={card.imageUrl} className="text-xs" />
+                          </div>
+                          <div
+                            className="ml-3 flex-1 cursor-pointer min-w-0"
+                            onClick={() => router.push(`/dashboard/card/${card.id}`)}
+                          >
+                            <h3 className="font-bold text-foreground text-sm truncate">{card.name}</h3>
+                            <p className="text-[11px] text-muted-foreground">{card.bank}</p>
+                          </div>
+                          <button
+                            onClick={() => toggleCard(card.id)}
+                            className="ml-2 flex-shrink-0 p-1.5 rounded-full hover:bg-black/5 transition-colors"
+                          >
+                            {isOwned ? (
+                              <CheckCircle2 className="w-6 h-6 text-primary" />
+                            ) : (
+                              <div className="w-6 h-6 rounded-full border-2 border-muted-foreground/30" />
+                            )}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="text-center py-3 space-y-2">
+                    <p className="text-xs text-muted-foreground">找不到符合的內建卡片</p>
+                    {geminiApiKey && !geminiQuotaExceeded ? (
+                      <button
+                        onClick={() => {
+                          setAiQuery(localSearch.trim());
+                          setAiPreview(null);
+                          setAiError(null);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-500 text-white text-xs font-bold hover:bg-indigo-600"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        帶入上方 AI 搜尋「{localSearch.trim()}」
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => setShowInlineKeyInput(true)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-500/20"
+                      >
+                        <KeyRound className="w-3.5 h-3.5" />
+                        設定 Gemini API Key 讓 AI 幫你找這張卡
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
@@ -428,7 +580,7 @@ export default function DashboardPage() {
 
             {/* ── 銀行手風琴 ── */}
             <div className="grid grid-cols-1 gap-2.5">
-              {TAIWAN_BANKS.map((bank) => {
+              {filteredBanks.map((bank) => {
                 const bankCards = [
                   ...mockCards.map((c) => customCards[c.id] || c),
                   ...Object.values(customCards).filter((c) => !mockCards.find((mc) => mc.id === c.id)),
@@ -479,7 +631,7 @@ export default function DashboardPage() {
                                   className="w-14 h-9 rounded-md bg-muted overflow-hidden flex-shrink-0 shadow-sm cursor-pointer"
                                   onClick={() => router.push(`/dashboard/card/${card.id}`)}
                                 >
-                                  <img src={card.imageUrl} alt={card.name} className="object-cover w-full h-full opacity-90" />
+                                  <CardAvatar bank={card.bank} name={card.name} imageUrl={card.imageUrl} className="text-xs" />
                                 </div>
                                 <div
                                   className="ml-3 flex-1 cursor-pointer min-w-0"
@@ -589,7 +741,7 @@ export default function DashboardPage() {
               className="w-full h-12 px-4 rounded-xl border border-border bg-card shadow-sm mb-5 focus:outline-none focus:ring-2 focus:ring-primary/50"
             />
             <div className="flex flex-col gap-3">
-              {geminiApiKey && !geminiQuotaExceeded && (
+              {geminiApiKey && !geminiQuotaExceeded ? (
                 <button
                   onClick={submitAISearchCard}
                   disabled={!newCardName.trim() || isManualSearchingAI}
@@ -598,6 +750,14 @@ export default function DashboardPage() {
                   {isManualSearchingAI ? <Loader2 className="w-5 h-5 animate-spin" /> : <Sparkles className="w-5 h-5" />}
                   {isManualSearchingAI ? "AI 搜尋中..." : "使用 AI 自動填寫回饋資訊"}
                 </button>
+              ) : (
+                <Link
+                  href="/profile"
+                  className="w-full flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-dashed border-indigo-500/40 bg-indigo-500/5 text-indigo-600 dark:text-indigo-300 text-xs font-bold hover:bg-indigo-500/10 transition-colors"
+                >
+                  <KeyRound className="w-4 h-4" />
+                  設定 Gemini API Key 以啟用 AI 自動新增 →
+                </Link>
               )}
               <div className="flex gap-3">
                 <button
