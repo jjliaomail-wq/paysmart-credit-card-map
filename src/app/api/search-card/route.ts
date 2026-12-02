@@ -2,16 +2,26 @@ import { NextResponse } from 'next/server';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { checkRateLimit } from '@/lib/rateLimit';
 
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-const GEMINI_REST_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+const GEMINI_MODEL_CANDIDATES = Array.from(
+  new Set(
+    [
+      process.env.GEMINI_MODEL,
+      'gemini-3.5-flash-lite',
+      'gemini-3.5-flash',
+      'gemini-2.5-flash',
+      'gemini-2.0-flash',
+    ].filter((m): m is string => Boolean(m))
+  )
+);
 
 /** 只有 ya29. 是真正的 OAuth2 Access Token，AQ. 是新版 API Key 格式 */
 function isOAuthToken(key: string) {
   return key.startsWith('ya29.');
 }
 
-async function callGeminiWithOAuth(token: string, prompt: string): Promise<string> {
-  const res = await fetch(GEMINI_REST_URL, {
+async function callGeminiWithOAuth(token: string, modelName: string, prompt: string): Promise<string> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
+  const res = await fetch(url, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${token}`,
@@ -32,14 +42,42 @@ async function callGeminiWithOAuth(token: string, prompt: string): Promise<strin
   return data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
 }
 
-async function callGeminiWithApiKey(apiKey: string, prompt: string): Promise<string> {
+async function callGeminiWithApiKey(apiKey: string, modelName: string, prompt: string): Promise<string> {
   const genAI = new GoogleGenerativeAI(apiKey);
   const model = genAI.getGenerativeModel({
-    model: GEMINI_MODEL,
+    model: modelName,
     generationConfig: { responseMimeType: 'application/json' },
   });
   const result = await model.generateContent(prompt);
   return result.response.text();
+}
+
+function isModelUnavailableError(errText: string): boolean {
+  const lower = errText.toLowerCase();
+  return (
+    errText.includes('404') ||
+    lower.includes('not found') ||
+    lower.includes('no longer available') ||
+    lower.includes('is not supported')
+  );
+}
+
+async function callGeminiWithFallback(apiKey: string, prompt: string): Promise<string> {
+  let lastError: unknown;
+  for (const modelName of GEMINI_MODEL_CANDIDATES) {
+    try {
+      return isOAuthToken(apiKey)
+        ? await callGeminiWithOAuth(apiKey, modelName, prompt)
+        : await callGeminiWithApiKey(apiKey, modelName, prompt);
+    } catch (err: unknown) {
+      lastError = err;
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!isModelUnavailableError(msg)) {
+        throw err;
+      }
+    }
+  }
+  throw lastError;
 }
 
 export async function POST(request: Request) {
@@ -101,9 +139,7 @@ export async function POST(request: Request) {
     `;
 
   try {
-    const responseText = isOAuthToken(apiKey)
-      ? await callGeminiWithOAuth(apiKey, prompt)
-      : await callGeminiWithApiKey(apiKey, prompt);
+    const responseText = await callGeminiWithFallback(apiKey, prompt);
 
     const cardData = JSON.parse(responseText);
     return NextResponse.json(cardData);
