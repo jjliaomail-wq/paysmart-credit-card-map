@@ -98,11 +98,14 @@ export async function POST(request: Request) {
     );
   }
 
-  const { query, bank, apiKey: clientApiKey } = await request.json();
+  const { query, bank, apiKey: clientApiKey, searchDate } = await request.json();
 
   if (!query) {
     return NextResponse.json({ error: 'Missing query' }, { status: 400 });
   }
+
+  const now = new Date();
+  const dateLabel = searchDate || `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`;
 
   const apiKey = clientApiKey || process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -113,8 +116,9 @@ export async function POST(request: Request) {
   }
 
   const prompt = `
-    你是一個台灣信用卡專家。請根據使用者提供的銀行名稱與卡片關鍵字，提取該信用卡的最新回饋資訊。
+    你是一個台灣信用卡專家。請以「${dateLabel}」為基準日期，根據使用者提供的銀行名稱與卡片關鍵字，提取該信用卡截至目前最新的回饋資訊。
     
+    查詢日期：${dateLabel}
     卡片銀行：${bank}
     關鍵字：${query}
     
