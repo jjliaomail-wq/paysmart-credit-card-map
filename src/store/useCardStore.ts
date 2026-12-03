@@ -28,6 +28,13 @@ export interface StoreFeedback {
   createdAt: number;
 }
 
+export interface CardFeedback {
+  type: 'up' | 'down';
+  reason?: string; // 如：'回饋比例有誤' | '上限/條件有誤' | '權益方案過期' | '其他問題'
+  detail?: string;
+  createdAt: number;
+}
+
 interface CardStore {
   ownedCardIds: string[];
   ownedPaymentMethods: PaymentMethod[];
@@ -54,11 +61,14 @@ interface CardStore {
   pageViewCount: number; // 累計瀏覽次數
   usageCount: number;    // 累計使用次數 (精算、模式切換、店家搜尋)
   feedbackMap: Record<string, StoreFeedback>; // 店家反饋 (讚/倒讚與原因)
+  cardFeedbackMap: Record<string, CardFeedback>; // 信用卡反饋 (讚/倒讚與原因)
 
   recordPageView: () => void;
   recordUsage: () => void;
   setStoreFeedback: (storeId: string, type: 'up' | 'down', reason?: string, detail?: string) => void;
   clearStoreFeedback: (storeId: string) => void;
+  setCardFeedback: (cardId: string, type: 'up' | 'down', reason?: string, detail?: string) => void;
+  clearCardFeedback: (cardId: string) => void;
 
   toggleCard: (cardId: string) => void;
   togglePaymentMethod: (methodId: PaymentMethod) => void;
@@ -108,6 +118,7 @@ export const useCardStore = create<CardStore>()(
       spendAmount: 500,
 
       feedbackMap: {},
+      cardFeedbackMap: {},
       pageViewCount: 1,
       usageCount: 0,
 
@@ -226,6 +237,23 @@ export const useCardStore = create<CardStore>()(
         const newFeedbackMap = { ...state.feedbackMap };
         delete newFeedbackMap[storeId];
         return { feedbackMap: newFeedbackMap };
+      }),
+      setCardFeedback: (cardId, type, reason, detail) => set((state) => ({
+        usageCount: (state.usageCount || 0) + 1,
+        cardFeedbackMap: {
+          ...state.cardFeedbackMap,
+          [cardId]: {
+            type,
+            reason,
+            detail,
+            createdAt: Date.now(),
+          }
+        }
+      })),
+      clearCardFeedback: (cardId) => set((state) => {
+        const newMap = { ...state.cardFeedbackMap };
+        delete newMap[cardId];
+        return { cardFeedbackMap: newMap };
       }),
 
       setStrategyMode: (mode) => set((state) => ({ strategyMode: mode, usageCount: (state.usageCount || 0) + 1 })),

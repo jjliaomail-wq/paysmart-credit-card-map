@@ -9,7 +9,8 @@ import { CardAvatar } from "@/components/ui/CardAvatar";
 import {
   CheckCircle2, ArrowLeft, Settings, Smartphone, ChevronDown, ChevronUp,
   Search, X, Loader2, Sparkles, AlertTriangle, Plus, Wallet,
-  CreditCard as CreditCardIcon, Trash2, ChevronRight, Check, KeyRound
+  CreditCard as CreditCardIcon, Trash2, ChevronRight, Check, KeyRound,
+  ThumbsUp, ThumbsDown, AlertCircle
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -21,6 +22,13 @@ const TAIWAN_BANKS = [
   "臺灣企銀", "臺灣銀行", "上海商銀", "遠東商銀", "凱基銀行",
   "新光銀行", "王道銀行", "樂天信用卡", "渣打銀行", "陽信銀行",
   "美國運通", "自訂銀行"
+];
+
+const CARD_DOWNVOTE_REASONS = [
+  { id: 'rate_error', label: '回饋比例有誤', desc: '實際趴數或加碼與卡片不同' },
+  { id: 'cap_error', label: '上限 / 條件有誤', desc: '月上限、低消或登錄條件錯誤' },
+  { id: 'plan_outdated', label: '權益方案過期', desc: '方案已改制、下架或通路變更' },
+  { id: 'other', label: '其他問題', desc: '排除通路或卡片資訊有誤' },
 ];
 
 interface AICardPreview {
@@ -53,8 +61,15 @@ export default function DashboardPage() {
     geminiQuotaExceeded,
     setGeminiQuotaExceeded,
     googleMapsQuotaExceeded,
+    cardFeedbackMap,
+    setCardFeedback,
+    clearCardFeedback,
   } = useCardStore();
   const router = useRouter();
+
+  // Card feedback UI state
+  const [feedbackOpenCardId, setFeedbackOpenCardId] = useState<string | null>(null);
+  const [feedbackDetail, setFeedbackDetail] = useState("");
 
   // Manual add state
   const [expandedBank, setExpandedBank] = useState<string | null>(null);
@@ -246,7 +261,10 @@ export default function DashboardPage() {
           </div>
         ) : (
         <div className="grid grid-cols-1 gap-2.5">
-            {ownedCards.map((card) => (
+            {ownedCards.map((card) => {
+              const feedback = cardFeedbackMap?.[card.id];
+              const isFeedbackOpen = feedbackOpenCardId === card.id;
+              return (
               <div
                 key={card.id}
                 className="flex flex-col bg-card border border-primary/30 rounded-2xl shadow-sm hover:shadow-md transition-all group"
@@ -257,7 +275,7 @@ export default function DashboardPage() {
                     className="w-16 h-10 rounded-lg bg-muted overflow-hidden flex-shrink-0 shadow-sm cursor-pointer"
                     onClick={() => router.push(`/dashboard/card/${card.id}`)}
                   >
-                    <img src={card.imageUrl} alt={card.name} className="object-cover w-full h-full" />
+                    <CardAvatar bank={card.bank} name={card.name} imageUrl={card.imageUrl} className="text-xs" />
                   </div>
 
                   {/* 卡片資訊 */}
@@ -267,10 +285,51 @@ export default function DashboardPage() {
                   >
                     <p className="font-bold text-sm truncate">{card.name}</p>
                     <p className="text-[11px] text-muted-foreground">{card.bank} · 一般 {card.baseRate}%</p>
+                    {feedback && (
+                      <p className={`text-[10px] font-bold mt-0.5 ${feedback.type === 'up' ? 'text-emerald-600' : 'text-destructive'}`}>
+                        {feedback.type === 'up'
+                          ? '✓ 已評價：資訊準確'
+                          : `⚠ 已回報：${feedback.reason || '有誤'}${feedback.detail ? `（${feedback.detail}）` : ''}`}
+                      </p>
+                    )}
                   </div>
 
                   {/* 操作按鈕 */}
                   <div className="flex items-center gap-1 flex-shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (feedback?.type === 'up') {
+                          clearCardFeedback(card.id);
+                        } else {
+                          setCardFeedback(card.id, 'up');
+                          setFeedbackOpenCardId(null);
+                        }
+                      }}
+                      className={`p-1.5 rounded-lg transition-colors ${
+                        feedback?.type === 'up'
+                          ? 'text-emerald-600 bg-emerald-500/10 ring-1 ring-emerald-500/40'
+                          : 'text-muted-foreground hover:text-emerald-600 hover:bg-muted'
+                      }`}
+                      title="資訊準確（讚）"
+                    >
+                      <ThumbsUp className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFeedbackDetail(feedback?.detail || '');
+                        setFeedbackOpenCardId(isFeedbackOpen ? null : card.id);
+                      }}
+                      className={`p-1.5 rounded-lg transition-colors ${
+                        feedback?.type === 'down' || isFeedbackOpen
+                          ? 'text-destructive bg-destructive/10 ring-1 ring-destructive/40'
+                          : 'text-muted-foreground hover:text-destructive hover:bg-muted'
+                      }`}
+                      title="回饋有誤（倒讚並反饋）"
+                    >
+                      <ThumbsDown className="w-4 h-4" />
+                    </button>
                     <button
                       onClick={() => router.push(`/dashboard/card/${card.id}`)}
                       className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
@@ -288,6 +347,70 @@ export default function DashboardPage() {
                   </div>
                 </div>
 
+                {/* 信用卡倒讚原因選擇器 */}
+                {isFeedbackOpen && (
+                  <div className="mx-3 mb-3 p-3 rounded-xl bg-destructive/5 border border-destructive/20 space-y-2.5 animate-in fade-in zoom-in-95 duration-150">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-destructive flex items-center gap-1.5">
+                        <AlertCircle className="w-3.5 h-3.5" />
+                        回報「{card.name}」的問題：
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {feedback && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              clearCardFeedback(card.id);
+                              setFeedbackOpenCardId(null);
+                            }}
+                            className="text-[11px] text-muted-foreground hover:text-foreground underline"
+                          >
+                            清除評價
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setFeedbackOpenCardId(null)}
+                          className="text-muted-foreground hover:text-foreground text-xs p-0.5"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    </div>
+                    <input
+                      type="text"
+                      value={feedbackDetail}
+                      onChange={(e) => setFeedbackDetail(e.target.value)}
+                      placeholder="補充說明（選填，例如：7-11 實際只有 2%）"
+                      className="w-full h-9 px-3 rounded-lg border border-border bg-background text-xs focus:outline-none focus:ring-2 focus:ring-destructive/30"
+                    />
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {CARD_DOWNVOTE_REASONS.map((r) => {
+                        const selected = feedback?.type === 'down' && feedback?.reason === r.label;
+                        return (
+                          <button
+                            key={r.id}
+                            type="button"
+                            onClick={() => {
+                              setCardFeedback(card.id, 'down', r.label, feedbackDetail.trim() || undefined);
+                              setFeedbackOpenCardId(null);
+                              setFeedbackDetail("");
+                            }}
+                            className={`text-left p-2 rounded-lg border text-xs transition-all flex flex-col ${
+                              selected
+                                ? 'border-destructive bg-destructive/15 text-destructive font-bold'
+                                : 'border-border bg-background hover:bg-muted/60'
+                            }`}
+                          >
+                            <span className="font-bold">{r.label}</span>
+                            <span className="text-[10px] text-muted-foreground mt-0.5">{r.desc}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {/* 方案選擇與權益比較（若卡片有 plans，如台新Richart、國泰CUBE）*/}
                 {card.plans && card.plans.length > 0 && (
                   <div className="px-3 pb-3 -mt-1 border-t border-border/40 pt-2 bg-muted/10 rounded-b-2xl">
@@ -295,7 +418,8 @@ export default function DashboardPage() {
                   </div>
                 )}
               </div>
-            ))}
+              );
+            })}
           </div>
 
         )}
