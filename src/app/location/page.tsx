@@ -1,25 +1,26 @@
 "use client";
 
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { GoogleMap, useJsApiLoader, Marker, InfoWindow } from "@react-google-maps/api";
 import { useCardStore } from "@/store/useCardStore";
 import { mockStores, mockCards, Store, mobilePayments } from "@/data/mockData";
 import { getBestCardsForStore, getPromotedCardRecommendation, getMergedCards, EvaluatedReward, PromotedCardRecommendation } from "@/utils/cardUtils";
 import { getLocalizedStore } from "@/utils/storeLocalization";
-import { ArrowLeft, MapPin, Navigation, Info, AlertTriangle, Trash2, CheckCircle2 } from "lucide-react";
+import { fetchNearbyStoresCached, shouldFetchForMovement, GPS_DEBOUNCE_MS } from "@/lib/placesCache";
+import { ArrowLeft, MapPin, Navigation, Info, AlertTriangle, Trash2, CheckCircle2, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { CardAvatar } from "@/components/ui/CardAvatar";
 import { AffiliatePromoBanner } from "@/components/features/AffiliatePromoBanner";
 
 const QUICK_CATEGORIES = [
-  { label: "🏪 超商", keyword: "超商 便利商店" },
-  { label: "🍜 餐廳", keyword: "餐廳 restaurant" },
-  { label: "⛽ 加油站", keyword: "加油站 gas station" },
-  { label: "☕ 咖啡", keyword: "咖啡 cafe" },
-  { label: "🏪 超市", keyword: "超市 supermarket" },
-  { label: "🏦 銀行", keyword: "銀行 ATM" },
-  { label: "💊 藥妝", keyword: "藥妝 pharmacy" },
-  { label: "🅿️ 停車場", keyword: "停車場 parking" },
+  { label: "🏪 超商", keyword: "超商 便利商店", matchCategories: ["超商"], matchKeywords: ["7-eleven", "7-11", "全家", "萊爾富", "ok", "超商"] },
+  { label: "🍜 餐廳", keyword: "餐廳 restaurant", matchCategories: ["餐飲", "速食"], matchKeywords: ["餐廳", "麥當勞", "火鍋", "燒肉", "拉麵"] },
+  { label: "⛽ 加油站", keyword: "加油站 gas station", matchCategories: ["加油站"], matchKeywords: ["加油", "中油", "台塑"] },
+  { label: "☕ 咖啡", keyword: "咖啡 cafe", matchCategories: ["咖啡"], matchKeywords: ["咖啡", "星巴克", "路易莎", "cama"] },
+  { label: "🏪 超市", keyword: "超市 supermarket", matchCategories: ["超市", "量販"], matchKeywords: ["全聯", "大全聯", "家樂福", "大潤發", "超市"] },
+  { label: "🏦 銀行", keyword: "銀行 ATM", matchCategories: ["銀行"], matchKeywords: ["銀行", "atm"] },
+  { label: "💊 藥妝", keyword: "藥妝 pharmacy", matchCategories: ["藥妝"], matchKeywords: ["屈臣氏", "康是美", "藥局", "藥妝"] },
+  { label: "🅿️ 停車場", keyword: "停車場 parking", matchCategories: ["停車場"], matchKeywords: ["停車"] },
 ];
 
 // 類別對應顏色（用於探索圓點）
@@ -105,9 +106,28 @@ export default function LocationPage() {
   const [selectedStore, setSelectedStore] = useState<Store | null>(null);
   const [fetchedStores, setFetchedStores] = useState<Store[]>(mockStores);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [isRefreshingArea, setIsRefreshingArea] = useState(false);
+
+  // 固定初始 center，避免每次拖曳/定位造成地圖元件重新定位或重建
+  const [initialCenter] = useState<google.maps.LatLngLiteral>(() => currentLocation || defaultCenter);
+  const dragDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const onLoad = useCallback((m: google.maps.Map) => setMap(m), []);
   const onUnmount = useCallback(() => setMap(null), []);
+
+  // 本地即時類別篩選（不額外發送 Google Places API 請求）
+  const displayedStores = useMemo(() => {
+    if (!activeCategory) return fetchedStores;
+    const cat = QUICK_CATEGORIES.find((c) => c.keyword === activeCategory);
+    if (!cat) return fetchedStores;
+    const filtered = fetchedStores.filter((s) => {
+      const catMatch = cat.matchCategories.includes(s.category);
+      const nameLower = s.name.toLowerCase();
+      const kwMatch = cat.matchKeywords.some((kw) => nameLower.includes(kw));
+      return catMatch || kwMatch;
+    });
+    return filtered.length > 0 ? filtered : fetchedStores;
+  }, [fetchedStores, activeCategory]);
 
   const bestCards = useMemo<EvaluatedReward[]>(() => {
     if (!selectedStore) return [];
@@ -139,15 +159,18 @@ export default function LocationPage() {
     markStoreExplored({ id: store.id, name: store.name, category: store.category });
   };
 
-  const fetchStoresData = async (lat: number, lng: number, keyword?: string) => {
+  const fetchStoresData = async (lat: number, lng: number, forceRefresh = false) => {
+    if (forceRefresh) setIsRefreshingArea(true);
     try {
-      const apiKeyParam = googleMapsApiKey ? `&apiKey=${encodeURIComponent(googleMapsApiKey)}` : "";
-      const langParam = `&lang=${encodeURIComponent(userNationality || "zh-TW")}`;
-      const keywordParam = keyword ? `&keyword=${encodeURIComponent(keyword)}` : "";
-      const res = await fetch(`/api/places?lat=${lat}&lng=${lng}${apiKeyParam}${langParam}${keywordParam}`);
-      const data = await res.json();
-      if (data.isQuotaExceeded || res.status === 429) setGoogleMapsQuotaExceeded(true);
-      let stores: Store[] = data.stores || [];
+      const { stores: apiStores, quotaExceeded } = await fetchNearbyStoresCached({
+        lat,
+        lng,
+        lang: userNationality || "zh-TW",
+        apiKey: googleMapsApiKey,
+        forceRefresh,
+      });
+      if (quotaExceeded) setGoogleMapsQuotaExceeded(true);
+      let stores: Store[] = apiStores;
       if (stores.length === 0) stores = mockStores.map((s) => getLocalizedStore(s, userNationality));
       else stores = stores.map((s) => getLocalizedStore(s, userNationality));
       const distances = stores.map((store) => ({ store, distance: getDistance(lat, lng, store.lat, store.lng) }));
@@ -166,26 +189,35 @@ export default function LocationPage() {
       }
     } catch (error) {
       console.error("Failed to fetch stores:", error);
+    } finally {
+      if (forceRefresh) setIsRefreshingArea(false);
     }
+  };
+
+  const scheduleMovementFetch = (lat: number, lng: number) => {
+    if (dragDebounceRef.current) clearTimeout(dragDebounceRef.current);
+    const lang = userNationality || "zh-TW";
+    dragDebounceRef.current = setTimeout(() => {
+      if (shouldFetchForMovement(lat, lng, lang)) {
+        void fetchStoresData(lat, lng, false);
+      }
+    }, GPS_DEBOUNCE_MS);
   };
 
   const handleCategoryClick = (cat: (typeof QUICK_CATEGORIES)[0]) => {
     const isActive = activeCategory === cat.keyword;
-    if (isActive) {
-      setActiveCategory(null);
-      if (userLocation) fetchStoresData(userLocation.lat, userLocation.lng);
-    } else {
-      setActiveCategory(cat.keyword);
-      if (userLocation) fetchStoresData(userLocation.lat, userLocation.lng, cat.keyword);
-    }
+    setActiveCategory(isActive ? null : cat.keyword);
   };
 
   useEffect(() => {
     if (!currentLocation) return;
     const id = setTimeout(() => {
-      void fetchStoresData(currentLocation.lat, currentLocation.lng);
+      void fetchStoresData(currentLocation.lat, currentLocation.lng, false);
     }, 0);
-    return () => clearTimeout(id);
+    return () => {
+      clearTimeout(id);
+      if (dragDebounceRef.current) clearTimeout(dragDebounceRef.current);
+    };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleMapDragEnd = () => {
@@ -195,7 +227,7 @@ export default function LocationPage() {
       const lat = center.lat(), lng = center.lng();
       setCurrentLocation(lat, lng);
       setUserLocation({ lat, lng });
-      fetchStoresData(lat, lng);
+      scheduleMovementFetch(lat, lng);
     }
   };
 
@@ -204,7 +236,17 @@ export default function LocationPage() {
     const lat = e.latLng.lat(), lng = e.latLng.lng();
     setCurrentLocation(lat, lng);
     setUserLocation({ lat, lng });
-    fetchStoresData(lat, lng);
+    map?.panTo({ lat, lng });
+    scheduleMovementFetch(lat, lng);
+  };
+
+  const handleManualRefreshArea = () => {
+    const center = map?.getCenter();
+    const lat = center ? center.lat() : (userLocation?.lat ?? defaultCenter.lat);
+    const lng = center ? center.lng() : (userLocation?.lng ?? defaultCenter.lng);
+    setCurrentLocation(lat, lng);
+    setUserLocation({ lat, lng });
+    void fetchStoresData(lat, lng, true);
   };
 
   const locateUser = () => {
@@ -216,7 +258,9 @@ export default function LocationPage() {
         setCurrentLocation(loc.lat, loc.lng);
         map?.panTo(loc);
         map?.setZoom(16);
-        fetchStoresData(loc.lat, loc.lng);
+        if (shouldFetchForMovement(loc.lat, loc.lng, userNationality || "zh-TW")) {
+          void fetchStoresData(loc.lat, loc.lng, false);
+        }
       },
       () => alert("無法取得您的位置權限。")
     );
@@ -279,7 +323,7 @@ export default function LocationPage() {
             <>
               <GoogleMap
                 mapContainerStyle={containerStyle}
-                center={userLocation || defaultCenter}
+                center={initialCenter}
                 zoom={16}
                 onLoad={onLoad}
                 onUnmount={onUnmount}
@@ -297,7 +341,7 @@ export default function LocationPage() {
                 )}
 
                 {/* 店家 Marker */}
-                {fetchedStores.map((store) => {
+                {displayedStores.map((store) => {
                   const isExplored = exploredIdSet.has(store.id);
                   const storeBestCards = getBestCardsForStore(
                     store.id,
@@ -356,6 +400,17 @@ export default function LocationPage() {
                   </InfoWindow>
                 )}
               </GoogleMap>
+
+              {/* 手動重新搜尋此區域按鈕 */}
+              <button
+                onClick={handleManualRefreshArea}
+                disabled={isRefreshingArea}
+                className="absolute bottom-4 left-4 bg-background/95 backdrop-blur border shadow-md px-3 py-2 rounded-full text-xs font-bold text-foreground hover:bg-muted transition-colors flex items-center gap-1.5 disabled:opacity-60"
+                aria-label="手動重新搜尋此區域"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 text-primary ${isRefreshingArea ? "animate-spin" : ""}`} />
+                {isRefreshingArea ? "搜尋中..." : "重新搜尋此區域"}
+              </button>
 
               {/* 定位按鈕 */}
               <button

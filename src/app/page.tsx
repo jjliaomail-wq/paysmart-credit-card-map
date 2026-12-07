@@ -10,6 +10,7 @@ import { getBestCardsForStore, getPromotedCardRecommendation, getMergedCards, Ev
 import { getLocalizedStore } from "@/utils/storeLocalization";
 import { CardAvatar } from "@/components/ui/CardAvatar";
 import { AffiliatePromoBanner } from "@/components/features/AffiliatePromoBanner";
+import { fetchNearbyStoresCached, shouldFetchForMovement, GPS_DEBOUNCE_MS } from "@/lib/placesCache";
 
 function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
   const R = 6371; // km
@@ -501,18 +502,21 @@ export default function Home() {
     return matchSearch && matchCategory;
   });
 
-  const fetchAndSetStores = async (latitude: number, longitude: number) => {
+  const fetchAndSetStores = async (latitude: number, longitude: number, forceRefresh = false) => {
     try {
-      const apiKeyParam = googleMapsApiKey ? `&apiKey=${encodeURIComponent(googleMapsApiKey)}` : '';
-      const langParam = `&lang=${encodeURIComponent(userNationality || 'zh-TW')}`;
-      const res = await fetch(`/api/places?lat=${latitude}&lng=${longitude}${apiKeyParam}${langParam}`);
-      const data = await res.json();
+      const { stores: apiStores, quotaExceeded } = await fetchNearbyStoresCached({
+        lat: latitude,
+        lng: longitude,
+        lang: userNationality || 'zh-TW',
+        apiKey: googleMapsApiKey,
+        forceRefresh,
+      });
 
-      if (data.isQuotaExceeded || res.status === 429) {
+      if (quotaExceeded) {
         setGoogleMapsQuotaExceeded(true);
       }
 
-      let fetchedStores: Store[] = data.stores || [];
+      let fetchedStores: Store[] = apiStores;
 
       if (fetchedStores.length === 0) {
         fetchedStores = mockStores.map(s => getLocalizedStore(s, userNationality));
@@ -528,7 +532,7 @@ export default function Home() {
     }
   };
 
-  const locateAndRecommend = () => {
+  const locateAndRecommend = (forceRefresh = false) => {
     setLocationStatus('loading');
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
@@ -540,7 +544,7 @@ export default function Home() {
           setCurrentFloor(floor);
           setCurrentLocation(latitude, longitude);
 
-          fetchAndSetStores(latitude, longitude);
+          fetchAndSetStores(latitude, longitude, forceRefresh);
         },
         () => {
           setLocationStatus('error');
@@ -553,14 +557,25 @@ export default function Home() {
   };
 
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if (currentLocation) {
-        setLocationStatus('loading');
-        fetchAndSetStores(currentLocation.lat, currentLocation.lng);
-      } else if (locationStatus === 'idle') {
-        locateAndRecommend();
+    const lang = userNationality || 'zh-TW';
+    if (!currentLocation) {
+      if (locationStatus === 'idle') {
+        const timer = setTimeout(() => {
+          locateAndRecommend(false);
+        }, 0);
+        return () => clearTimeout(timer);
       }
-    }, 0);
+      return;
+    }
+
+    // 位移門檻 (80m) + 1,000ms 防抖：未超過門檻且已有快取時不重複打 API
+    const delay = shouldFetchForMovement(currentLocation.lat, currentLocation.lng, lang)
+      ? GPS_DEBOUNCE_MS
+      : 0;
+    const timer = setTimeout(() => {
+      setLocationStatus('loading');
+      fetchAndSetStores(currentLocation.lat, currentLocation.lng, false);
+    }, delay);
     return () => clearTimeout(timer);
   }, [currentLocation?.lat, currentLocation?.lng, userNationality, googleMapsApiKey]);
 
@@ -753,7 +768,7 @@ export default function Home() {
                     約 {currentFloor}F
                   </span>
                 )}
-                <button onClick={locateAndRecommend} className="text-xs text-primary bg-primary/10 px-2 py-1 rounded-full hover:bg-primary/20 transition-colors">
+                <button onClick={() => locateAndRecommend(true)} className="text-xs text-primary bg-primary/10 px-2 py-1 rounded-full hover:bg-primary/20 transition-colors">
                   重新定位
                 </button>
               </div>
@@ -769,7 +784,7 @@ export default function Home() {
             {locationStatus === 'error' && (
               <div className="text-center py-6">
                 <p className="text-sm text-destructive mb-2">無法取得定位，請確認是否開啟定位權限。</p>
-                <button onClick={locateAndRecommend} className="text-sm underline text-muted-foreground">
+                <button onClick={() => locateAndRecommend(true)} className="text-sm underline text-muted-foreground">
                   重試
                 </button>
               </div>

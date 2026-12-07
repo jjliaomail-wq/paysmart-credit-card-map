@@ -7,7 +7,6 @@ interface GooglePlace {
   displayName?: { text?: string };
   primaryType?: string;
   location?: { latitude?: number; longitude?: number };
-  shortFormattedAddress?: string;
   types?: string[];
 }
 
@@ -71,7 +70,7 @@ export async function GET(request: Request) {
       headers: {
         'Content-Type': 'application/json',
         'X-Goog-Api-Key': apiKey,
-        'X-Goog-FieldMask': 'places.id,places.displayName,places.primaryType,places.location,places.shortFormattedAddress,places.types'
+        'X-Goog-FieldMask': 'places.id,places.displayName,places.primaryType,places.location,places.types'
       },
       body: JSON.stringify(requestBody)
     });
@@ -163,7 +162,7 @@ export async function GET(request: Request) {
         category,
         lat: place.location?.latitude || 0,
         lng: place.location?.longitude || 0,
-        address: place.shortFormattedAddress || ''
+        address: ''
       };
     });
 
