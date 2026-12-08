@@ -755,6 +755,17 @@ export default function DashboardPage() {
                             isOwned ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-card hover:bg-muted/30"
                           }`}
                         >
+                          <button
+                            onClick={() => toggleCard(card.id)}
+                            className="mr-2.5 flex-shrink-0 p-1.5 rounded-full hover:bg-black/5 transition-colors"
+                            aria-label={isOwned ? `移除 ${card.name}` : `選取 ${card.name}`}
+                          >
+                            {isOwned ? (
+                              <CheckCircle2 className="w-6 h-6 text-primary" />
+                            ) : (
+                              <div className="w-6 h-6 rounded-full border-2 border-muted-foreground/30" />
+                            )}
+                          </button>
                           <div
                             className="w-12 h-8 rounded-md bg-muted overflow-hidden flex-shrink-0 shadow-sm cursor-pointer"
                             onClick={() => router.push(`/dashboard/card/${card.id}`)}
@@ -768,16 +779,6 @@ export default function DashboardPage() {
                             <h3 className="font-bold text-foreground text-sm truncate">{card.name}</h3>
                             <p className="text-[11px] text-muted-foreground">{card.bank}</p>
                           </div>
-                          <button
-                            onClick={() => toggleCard(card.id)}
-                            className="ml-2 flex-shrink-0 p-1.5 rounded-full hover:bg-black/5 transition-colors"
-                          >
-                            {isOwned ? (
-                              <CheckCircle2 className="w-6 h-6 text-primary" />
-                            ) : (
-                              <div className="w-6 h-6 rounded-full border-2 border-muted-foreground/30" />
-                            )}
-                          </button>
                         </div>
                       );
                     })}
@@ -867,6 +868,17 @@ export default function DashboardPage() {
                                   isOwned ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-card hover:bg-muted/30"
                                 }`}
                               >
+                                <button
+                                  onClick={() => toggleCard(card.id)}
+                                  className="mr-2.5 flex-shrink-0 p-1.5 rounded-full hover:bg-black/5 transition-colors"
+                                  aria-label={isOwned ? `移除 ${card.name}` : `選取 ${card.name}`}
+                                >
+                                  {isOwned ? (
+                                    <CheckCircle2 className="w-6 h-6 text-primary" />
+                                  ) : (
+                                    <div className="w-6 h-6 rounded-full border-2 border-muted-foreground/30" />
+                                  )}
+                                </button>
                                 <div
                                   className="w-14 h-9 rounded-md bg-muted overflow-hidden flex-shrink-0 shadow-sm cursor-pointer"
                                   onClick={() => router.push(`/dashboard/card/${card.id}`)}
@@ -880,16 +892,6 @@ export default function DashboardPage() {
                                   <h3 className="font-bold text-foreground text-sm truncate">{card.name}</h3>
                                   <p className="text-[11px] text-muted-foreground">點擊編輯回饋</p>
                                 </div>
-                                <button
-                                  onClick={() => toggleCard(card.id)}
-                                  className="ml-2 flex-shrink-0 p-2 rounded-full hover:bg-black/5 transition-colors"
-                                >
-                                  {isOwned ? (
-                                    <CheckCircle2 className="w-6 h-6 text-primary" />
-                                  ) : (
-                                    <div className="w-6 h-6 rounded-full border-2 border-muted-foreground/30" />
-                                  )}
-                                </button>
                               </div>
                             );
                           })
