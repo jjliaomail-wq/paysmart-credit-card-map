@@ -51,19 +51,25 @@ PaySmart 是一個基於 **Next.js 16 (Turbopack)** 與 **React 19** 打造的�
 * 透過 GPS 高程資訊（Altitude）推算百貨商場或地下街所在的概略樓層 (F)。
 * 內建銀行常見排除通路規則（例如全聯福利中心、大全聯一般消費 0% 自動排除，僅匹配實體指定方案或電子支付方案）。
 
-### 4. 🤖 Gemini 2.5 Pro AI 爬卡搜尋
-* 支援使用者輸入卡名或關鍵字，透過後端 Gemini 2.5 Pro 自動爬梳最新官方回饋規則，輸出結構化 JSON 卡片資訊，一鍵納入錢包。
+### 4. 🤖 Gemini AI 爬卡搜尋（動態模型偵測 + 自動備援）
+* 支援使用者輸入卡名或關鍵字，後端會先動態偵測該金鑰可用的 Gemini 模型（優先 `flash-lite` / `flash`）並自動備援切換，輸出結構化 JSON 卡片資訊一鍵納入錢包。
+* 支援「信用卡讚 / 倒讚評價」與「依當下年/月/日一鍵 Google 搜尋或 AI 重查更新」。
 
-### 5. 🗺️ 互動式 Google 地圖與探索踩點
-* 提供地圖視覺化標記（Marker），整合常用分類快速切換（超商、餐廳、加油站、咖啡、超市、藥妝等）。
+### 5. 🗺️ 互動式 Google 地圖與 API 節流快取
+* 提供地圖視覺化標記（Marker），本地即時分類過濾（超商、餐廳、加油站、咖啡、超市、藥妝等，切換分類 0 次額外 API 請求）。
+* 內建 **100m 座標網格快取（12 小時 TTL）**、**80 公尺位移門檻 + 1 秒防抖**、單一地圖實例與「重新搜尋此區域」強制刷新按鈕，將 Google Maps / Places 呼叫壓至最低。
 * 具備「探索踩點紀錄」機制，自動標記已走訪店家。
 
-### 6. 🌐 在地化與多國語系 (Store Localization)
+### 6. 💳 完整台灣銀行與行動支付管理 (`/dashboard`)
+* 內建 **26 家台灣主要發卡銀行**與 **27 張熱門信用卡**，支援關鍵字即時搜尋與左側單手快速選取。
+* 內建 **14 種常用行動支付**（含悠遊付、icash Pay、全支付、LINE Pay、街口、Pi 拍錢包等），並支援使用者自由新增與刪除自訂行動支付。
+
+### 7. 🌐 在地化與多國語系 (Store Localization)
 * 內建繁體中文、日語 (🇯🇵)、韓語 (🇰🇷)、英語 (🇺🇸) 店家名稱在地化轉換與分類支援。
 
-### 7. 👤 個人中心與 API Key / 配額檢測 (`/profile`)
-* 支援使用者儲存自有 Gemini API Key 與 Google Maps API Key 於本機。
-* 具備連線測試按鈕與 **429 配額超限 (Quota Exceeded)** 自動偵測與全域警示。
+### 8. 👤 個人中心與 API Key / 配額檢測 (`/profile`)
+* 支援使用者儲存自有 Gemini API Key 與 Google Maps API Key 於本機（`localStorage`），輸入框旁附有白話用途說明。
+* 具備連線測試按鈕、口語化錯誤提示與 **429 配額超限 (Quota Exceeded)** 自動偵測。
 
 ---
 
@@ -71,17 +77,18 @@ PaySmart 是一個基於 **Next.js 16 (Turbopack)** 與 **React 19** 打造的�
 
 | 功能模組 | 實作進度 | 所在檔案 / 說明 |
 | :--- | :---: | :--- |
-| **探索首頁與即時推薦** | 🟢 100% | [`src/app/page.tsx`](file:///c:/Antigravity/P18%20creadit%20card%20map/src/app/page.tsx)（GPS 定位、策略切換、即時推薦、方案現場秒切） |
-| **我的錢包與卡片管理** | 🟢 100% | [`src/app/dashboard/page.tsx`](file:///c:/Antigravity/P18%20creadit%20card%20map/src/app/dashboard/page.tsx)（持卡切換、AI 智慧新增卡片、銀行庫存） |
-| **卡片內部設定與方案細則** | 🟢 100% | [`src/app/dashboard/card/[id]/page.tsx`](file:///c:/Antigravity/P18%20creadit%20card%20map/src/app/dashboard/card/%5Bid%5D/page.tsx)（自訂卡名/基本費率、加碼規則管理） |
-| **權益方案比較組件** | 🟢 100% | [`src/components/features/CardPlanComparison.tsx`](file:///c:/Antigravity/P18%20creadit%20card%20map/src/components/features/CardPlanComparison.tsx)（台新 7+1、國泰 CUBE、Level 1/2 切換與比較表） |
-| **核心回饋算分引擎** | 🟢 100% | [`src/utils/cardUtils.ts`](file:///c:/Antigravity/P18%20creadit%20card%20map/src/utils/cardUtils.ts)（方案匹配、扣繳降率、上限精算、雙策略排序） |
-| **Google 地圖模式** | 🟢 100% | [`src/app/location/page.tsx`](file:///c:/Antigravity/P18%20creadit%20card%20map/src/app/location/page.tsx)（周邊地圖標記、分類過濾、探索記錄、現場切方案） |
-| **個人中心與金鑰檢測** | 🟢 100% | [`src/app/profile/page.tsx`](file:///c:/Antigravity/P18%20creadit%20card%20map/src/app/profile/page.tsx)（Maps / Gemini API Key 儲存與連線測試、語系設定） |
-| **Google Places (New) API** | 🟢 100% | [`src/app/api/places/route.ts`](file:///c:/Antigravity/P18%20creadit%20card%20map/src/app/api/places/route.ts)（後端周邊店家搜尋代理、內建 Fallback） |
-| **Gemini AI 智能解析** | 🟢 100% | [`src/app/api/search-card/route.ts`](file:///c:/Antigravity/P18%20creadit%20card%20map/src/app/api/search-card/route.ts)（Gemini 2.5 Pro JSON 結構化解析卡片） |
-| **本機狀態持久化** | 🟢 100% | [`src/store/useCardStore.ts`](file:///c:/Antigravity/P18%20creadit%20card%20map/src/store/useCardStore.ts)（Zustand + `localStorage`，斷網仍可使用） |
-| **多國籍在地化語系** | 🟢 100% | [`src/utils/storeLocalization.ts`](file:///c:/Antigravity/P18%20creadit%20card%20map/src/utils/storeLocalization.ts)（台、日、韓、美國籍店家名稱轉換） |
+| **探索首頁與即時推薦** | 🟢 100% | [`src/app/page.tsx`](src/app/page.tsx)（GPS 定位、80m/1s 防抖、策略切換、即時推薦） |
+| **我的錢包與卡片管理** | 🟢 100% | [`src/app/dashboard/page.tsx`](src/app/dashboard/page.tsx)（26 家銀行、卡片搜尋、讚/倒讚查證、自訂行動支付） |
+| **卡片內部設定與方案細則** | 🟢 100% | [`src/app/dashboard/card/[id]/page.tsx`](src/app/dashboard/card/%5Bid%5D/page.tsx)（自訂卡名/基本費率、加碼規則管理） |
+| **權益方案比較組件** | 🟢 100% | [`src/components/features/CardPlanComparison.tsx`](src/components/features/CardPlanComparison.tsx)（台新 7+1、國泰 CUBE、Level 1/2 切換與比較表） |
+| **核心回饋算分引擎** | 🟢 100% | [`src/utils/cardUtils.ts`](src/utils/cardUtils.ts)（方案匹配、扣繳降率、上限精算、雙策略排序） |
+| **Google 地圖模式** | 🟢 100% | [`src/app/location/page.tsx`](src/app/location/page.tsx)（單一 Map 實例、本地分類過濾、手動重搜此區域） |
+| **空間網格快取引擎** | 🟢 100% | [`src/lib/placesCache.ts`](src/lib/placesCache.ts)（100m 網格 12 小時快取、Haversine 80m 門檻、併發去重） |
+| **個人中心與金鑰檢測** | 🟢 100% | [`src/app/profile/page.tsx`](src/app/profile/page.tsx)（Maps / Gemini API Key 儲存、用途說明與連線測試） |
+| **Google Places (New) API** | 🟢 100% | [`src/app/api/places/route.ts`](src/app/api/places/route.ts)（精簡 FieldMask 代理、本地通路比對） |
+| **Gemini AI 智能解析** | 🟢 100% | [`src/app/api/search-card/route.ts`](src/app/api/search-card/route.ts)（動態模型偵測 + 自動備援 + 口語化錯誤提示） |
+| **本機狀態持久化** | 🟢 100% | [`src/store/useCardStore.ts`](src/store/useCardStore.ts)（Zustand + `localStorage`，含卡片、自訂支付與評價） |
+| **多國籍在地化語系** | 🟢 100% | [`src/utils/storeLocalization.ts`](src/utils/storeLocalization.ts)（台、日、韓、美國籍店家名稱轉換） |
 
 ---
 
@@ -227,7 +234,7 @@ flowchart TD
 * **樣式系統**：Tailwind CSS `v4` (`@tailwindcss/postcss`) + Lucide React 圖示庫
 * **狀態管理**：Zustand `5.0.15` + `persist` 中間件（本機 `localStorage`，無需強制登入）
 * **地圖套件**：`@react-google-maps/api` `2.20.8`
-* **AI 引擎**：Google Generative AI SDK (`@google/generative-ai`)，支援 `gemini-2.5-pro`
+* **AI 引擎**：Google Generative AI SDK (`@google/generative-ai`)，支援動態偵測模型與自動備援（`gemini-3.5-flash-lite` 等）
 * **後端 BFF**：Next.js Serverless Route Handlers（Places API 代理、AI 爬卡代理）
 
 ---
@@ -305,3 +312,10 @@ npm run build
 ### Q6: 如何重設我的所有卡片與錢包設定？
 * 資料皆儲存於瀏覽器 `localStorage`（Key 名稱為 `card-store`）。
 * 於瀏覽器開發者工具 (F12) -> Application -> Local Storage 中清除 `card-store` 並重新整理即可還原為初始設定。
+
+### Q7: 我存下來的卡片、自訂支付、評價與附近店家快取要怎麼查看？
+* 本系統不強制雲端登入，所有個人資料都存在您當下使用的瀏覽器 `localStorage` 中：
+  * **`card-store`**：已選信用卡 (`ownedCardIds`)、自訂卡片與方案 (`customCards`)、行動支付與自訂支付 (`ownedPaymentMethods` / `customPaymentMethods`)、店家與信用卡讚/倒讚評價 (`feedbackMap` / `cardFeedbackMap`)、API 金鑰 (`geminiApiKey` / `googleMapsApiKey`)。
+  * **`places_grid_v1:...`**：約 100 公尺網格的附近店家快取（TTL 12 小時）。
+  * **`places_last_coords_v1`**：上次實際呼叫 Google API 的座標紀錄（用於 80m 位移門檻比對）。
+* **電腦查看方式**：按 **F12**（或右鍵「檢查」）→ **Application（應用程式）** → **Local Storage** → 點選網站網址，即可看到並檢查完整 JSON 內容；或直接在 Console 輸入 `JSON.parse(localStorage.getItem('card-store'))` 印出。
