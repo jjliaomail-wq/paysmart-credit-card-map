@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { PaymentMethod, CreditCard, CardReward, mockCards } from '@/data/mockData';
+import { PaymentMethod, CreditCard, CardReward, MobilePayment, mockCards } from '@/data/mockData';
 import { createClient } from '@/lib/supabase/client';
 
 export interface CustomCard extends CreditCard {
@@ -38,6 +38,7 @@ export interface CardFeedback {
 interface CardStore {
   ownedCardIds: string[];
   ownedPaymentMethods: PaymentMethod[];
+  customPaymentMethods: MobilePayment[];
   customCards: Record<string, CustomCard>;
   locationHistory: LocationHistory[];
   currentLocation: { lat: number; lng: number } | null;
@@ -72,6 +73,8 @@ interface CardStore {
 
   toggleCard: (cardId: string) => void;
   togglePaymentMethod: (methodId: PaymentMethod) => void;
+  addCustomPaymentMethod: (name: string) => string;
+  deleteCustomPaymentMethod: (methodId: PaymentMethod) => void;
   addLocation: (lat: number, lng: number) => void;
   setCurrentLocation: (lat: number, lng: number) => void;
   setGeminiApiKey: (key: string | null) => void;
@@ -104,6 +107,7 @@ export const useCardStore = create<CardStore>()(
     (set, get) => ({
       ownedCardIds: [],
       ownedPaymentMethods: ['physical'],
+      customPaymentMethods: [],
       customCards: {},
       locationHistory: [],
       currentLocation: null,
@@ -293,6 +297,32 @@ export const useCardStore = create<CardStore>()(
           return { ownedPaymentMethods: [...state.ownedPaymentMethods, methodId] };
         }
       }),
+      addCustomPaymentMethod: (name) => {
+        const trimmed = name.trim();
+        const id = `custom_pay_${Date.now()}` as PaymentMethod;
+        if (!trimmed) return id;
+        set((state) => {
+          const exists = state.customPaymentMethods.find(
+            (m) => m.name.toLowerCase() === trimmed.toLowerCase()
+          );
+          if (exists) {
+            return {
+              ownedPaymentMethods: state.ownedPaymentMethods.includes(exists.id)
+                ? state.ownedPaymentMethods
+                : [...state.ownedPaymentMethods, exists.id],
+            };
+          }
+          return {
+            customPaymentMethods: [...state.customPaymentMethods, { id, name: trimmed }],
+            ownedPaymentMethods: [...state.ownedPaymentMethods, id],
+          };
+        });
+        return id;
+      },
+      deleteCustomPaymentMethod: (methodId) => set((state) => ({
+        customPaymentMethods: state.customPaymentMethods.filter((m) => m.id !== methodId),
+        ownedPaymentMethods: state.ownedPaymentMethods.filter((id) => id !== methodId),
+      })),
 
       addLocation: (lat, lng) => set((state) => ({
         locationHistory: [...state.locationHistory, { lat, lng, timestamp: Date.now() }],

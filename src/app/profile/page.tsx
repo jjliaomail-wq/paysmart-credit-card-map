@@ -3,18 +3,18 @@
 import { useState } from "react";
 import { useCardStore } from "@/store/useCardStore";
 import { NATIONALITY_OPTIONS } from "@/utils/storeLocalization";
-import { 
-  ArrowLeft, 
-  Key, 
-  Globe2, 
-  CreditCard, 
-  ShieldCheck, 
-  AlertTriangle, 
-  Check, 
-  ExternalLink, 
-  Sparkles, 
-  MapPin, 
-  Eye, 
+import {
+  ArrowLeft,
+  Key,
+  Globe2,
+  CreditCard,
+  ShieldCheck,
+  AlertTriangle,
+  Check,
+  ExternalLink,
+  Sparkles,
+  MapPin,
+  Eye,
   EyeOff,
   CheckCircle2,
   RefreshCw
@@ -22,12 +22,12 @@ import {
 import Link from "next/link";
 
 export default function ProfilePage() {
-  const { 
-    userNationality, 
-    setUserNationality, 
-    geminiApiKey, 
-    setGeminiApiKey, 
-    googleMapsApiKey, 
+  const {
+    userNationality,
+    setUserNationality,
+    geminiApiKey,
+    setGeminiApiKey,
+    googleMapsApiKey,
     setGoogleMapsApiKey,
     geminiQuotaExceeded,
     setGeminiQuotaExceeded,
@@ -116,7 +116,11 @@ export default function ProfilePage() {
           setMapsTestMsg({ type: 'error', text: '⚠️ 金鑰已達調用配額上限！' });
           setGoogleMapsQuotaExceeded(true);
         } else {
-          setMapsTestMsg({ type: 'error', text: data.error || '連線測試失敗，請確認金鑰是否啟用 Places API' });
+          const rawErr = data.error || '連線測試失敗，請確認金鑰是否正確';
+          const friendly = rawErr.toLowerCase().includes('not enabled') || rawErr.includes('403')
+            ? '這組 Google Maps 金鑰沒有權限，請到 Google Cloud Console 確認已開啟「Places API (New)」與「Maps JavaScript API」，並檢查是否被網域限制擋住。'
+            : rawErr;
+          setMapsTestMsg({ type: 'error', text: friendly });
         }
       }
     } catch {
@@ -194,11 +198,10 @@ export default function ProfilePage() {
                   setUserNationality(opt.code);
                   triggerSavedNotice(`語系已切換為：${opt.name}`);
                 }}
-                className={`flex items-center justify-between p-3.5 rounded-xl border text-left transition-all ${
-                  isSelected
+                className={`flex items-center justify-between p-3.5 rounded-xl border text-left transition-all ${isSelected
                     ? "border-primary bg-primary/10 shadow-sm ring-1 ring-primary/40"
                     : "border-border bg-background hover:bg-muted/40"
-                }`}
+                  }`}
               >
                 <div className="flex items-center gap-3">
                   <span className="text-2xl">{opt.flag}</span>
@@ -220,9 +223,8 @@ export default function ProfilePage() {
       </div>
 
       {/* 2. Gemini API 金鑰設定 */}
-      <div className={`bg-card border rounded-2xl p-5 shadow-sm mb-6 transition-all ${
-        geminiQuotaExceeded ? "border-amber-500 ring-2 ring-amber-500/20" : "border-border"
-      }`}>
+      <div className={`bg-card border rounded-2xl p-5 shadow-sm mb-6 transition-all ${geminiQuotaExceeded ? "border-amber-500 ring-2 ring-amber-500/20" : "border-border"
+        }`}>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-indigo-500" />
@@ -234,9 +236,12 @@ export default function ProfilePage() {
             </span>
           )}
         </div>
-        <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
-          啟用「自訂卡片 AI 搜尋自動填寫」功能。金鑰僅儲存在您的瀏覽器中，不會傳送至任何第三方伺服器。
-        </p>
+        <div className="mb-3 p-3 bg-muted/40 border border-border/60 rounded-xl text-xs text-muted-foreground space-y-1 leading-relaxed">
+          <p><strong className="text-foreground">💡 這個 API 是做什麼的？</strong></p>
+          <p>• 用來「AI 搜尋新信用卡」與「按倒讚時自動重查最新回饋」。</p>
+          <p>• <strong className="text-foreground">不填也不影響</strong>首頁定位推薦、地圖搜尋跟手動記卡，只是無法一鍵讓 AI 幫忙抓卡片資料。</p>
+          <p>• 金鑰只會存在您的手機瀏覽器裡，不會上傳到其他地方。</p>
+        </div>
 
         {geminiQuotaExceeded && (
           <div className="p-2.5 bg-amber-500/10 border border-amber-500/30 rounded-xl mb-3 text-xs text-amber-700 dark:text-amber-300 font-medium">
@@ -262,11 +267,10 @@ export default function ProfilePage() {
         </div>
 
         {geminiTestMsg && (
-          <div className={`p-2.5 rounded-xl mb-3 text-xs font-medium ${
-            geminiTestMsg.type === 'success' 
-              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20' 
+          <div className={`p-2.5 rounded-xl mb-3 text-xs font-medium ${geminiTestMsg.type === 'success'
+              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
               : 'bg-destructive/10 text-destructive border border-destructive/20'
-          }`}>
+            }`}>
             {geminiTestMsg.text}
           </div>
         )}
@@ -331,9 +335,8 @@ export default function ProfilePage() {
       </div>
 
       {/* 3. Google Maps API 金鑰設定 */}
-      <div className={`bg-card border rounded-2xl p-5 shadow-sm mb-6 transition-all ${
-        googleMapsQuotaExceeded ? "border-amber-500 ring-2 ring-amber-500/20" : "border-border"
-      }`}>
+      <div className={`bg-card border rounded-2xl p-5 shadow-sm mb-6 transition-all ${googleMapsQuotaExceeded ? "border-amber-500 ring-2 ring-amber-500/20" : "border-border"
+        }`}>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <MapPin className="w-5 h-5 text-emerald-500" />
@@ -345,9 +348,12 @@ export default function ProfilePage() {
             </span>
           )}
         </div>
-        <p className="text-xs text-muted-foreground mb-3 leading-relaxed">
-          用於地圖即時渲染與 Places 周邊店家資訊搜尋。若未設定將自動使用系統預設環境配置。
-        </p>
+        <div className="mb-3 p-3 bg-muted/40 border border-border/60 rounded-xl text-xs text-muted-foreground space-y-1 leading-relaxed">
+          <p><strong className="text-foreground">💡 這個 API 是做什麼的？</strong></p>
+          <p>• 用來顯示「附近」頁面的互動地圖，以及透過 GPS 抓出您周遭 500 公尺內的真實店家。</p>
+          <p>• <strong className="text-foreground">一般可留空</strong>（會自動使用網站預設金鑰）；只有當網站共用額度用完、或您想用自己的額度時才需要填。</p>
+          <p>• 若自行申請，請記得在 Google Cloud Console 同時開啟 <strong>Maps JavaScript API</strong> 與 <strong>Places API (New)</strong>。</p>
+        </div>
 
         {googleMapsQuotaExceeded && (
           <div className="p-2.5 bg-amber-500/10 border border-amber-500/30 rounded-xl mb-3 text-xs text-amber-700 dark:text-amber-300 font-medium">
@@ -373,11 +379,10 @@ export default function ProfilePage() {
         </div>
 
         {mapsTestMsg && (
-          <div className={`p-2.5 rounded-xl mb-3 text-xs font-medium ${
-            mapsTestMsg.type === 'success'
+          <div className={`p-2.5 rounded-xl mb-3 text-xs font-medium ${mapsTestMsg.type === 'success'
               ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
               : 'bg-destructive/10 text-destructive border border-destructive/20'
-          }`}>
+            }`}>
             {mapsTestMsg.text}
           </div>
         )}

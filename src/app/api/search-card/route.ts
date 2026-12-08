@@ -62,9 +62,71 @@ function isModelUnavailableError(errText: string): boolean {
   );
 }
 
+async function discoverAvailableModels(apiKey: string): Promise<string[]> {
+  try {
+    const isOAuth = isOAuthToken(apiKey);
+    const url = isOAuth
+      ? 'https://generativelanguage.googleapis.com/v1beta/models'
+      : `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, {
+      headers: isOAuth ? { Authorization: `Bearer ${apiKey}` } : undefined,
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as {
+      models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+    };
+    const supported = (data.models || [])
+      .filter(
+        (m) =>
+          m.name &&
+          m.supportedGenerationMethods?.includes('generateContent') &&
+          m.name.includes('gemini') &&
+          !m.name.includes('embedding') &&
+          !m.name.includes('aqa') &&
+          !m.name.includes('vision')
+      )
+      .map((m) => m.name!.replace(/^models\//, ''));
+
+    // 優先使用 flash-lite / flash，速度最快且免費額度最高
+    supported.sort((a, b) => {
+      const score = (n: string) =>
+        n.includes('flash-lite') ? 0 : n.includes('flash') ? 1 : n.includes('pro') ? 2 : 3;
+      return score(a) - score(b);
+    });
+    return supported;
+  } catch {
+    return [];
+  }
+}
+
+function formatFriendlyGeminiError(errText: string): string {
+  const lower = errText.toLowerCase();
+  if (
+    lower.includes('api_key_invalid') ||
+    lower.includes('api key not valid') ||
+    (errText.includes('400') && lower.includes('key'))
+  ) {
+    return '這組 Gemini API 金鑰格式或內容不正確，請確認有完整複製「AIzaSy...」開頭的金鑰，前後不要多出空白。';
+  }
+  if (errText.includes('403') || lower.includes('permission_denied') || lower.includes('not enabled')) {
+    return '這組金鑰沒有使用 Gemini API 的權限（可能設了網域限制，或專案沒開通 Generative Language API）。建議到 Google AI Studio 直接重新產生一把新金鑰。';
+  }
+  if (
+    errText.includes('404') ||
+    lower.includes('no longer available') ||
+    lower.includes('not found') ||
+    lower.includes('is not supported')
+  ) {
+    return '目前這組金鑰找不到可用的 Gemini 模型（可能 Google 已停用舊模型或此金鑰未開通新模型）。請到 Google AI Studio 重新建立一組新的 API Key 再試一次。';
+  }
+  return `AI 連線失敗：${errText}`;
+}
+
 async function callGeminiWithFallback(apiKey: string, prompt: string): Promise<string> {
+  const discovered = await discoverAvailableModels(apiKey);
+  const candidates = Array.from(new Set([...discovered, ...GEMINI_MODEL_CANDIDATES]));
   let lastError: unknown;
-  for (const modelName of GEMINI_MODEL_CANDIDATES) {
+  for (const modelName of candidates) {
     try {
       return isOAuthToken(apiKey)
         ? await callGeminiWithOAuth(apiKey, modelName, prompt)
@@ -168,7 +230,7 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : '無法搜尋卡片資訊，請稍後再試。' },
+      { error: formatFriendlyGeminiError(errText) },
       { status: 500 }
     );
   }

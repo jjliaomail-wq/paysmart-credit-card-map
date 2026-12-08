@@ -1,5 +1,21 @@
 export type RewardType = 'cashback' | 'points' | 'miles';
-export type PaymentMethod = 'physical' | 'linepay' | 'applepay' | 'googlepay' | 'jkopay' | 'pxpayplus' | 'taiwanpay' | 'taishinpay' | 'pluspay' | 'all';
+export type PaymentMethod =
+  | 'physical'
+  | 'linepay'
+  | 'applepay'
+  | 'googlepay'
+  | 'jkopay'
+  | 'pxpayplus'
+  | 'taiwanpay'
+  | 'taishinpay'
+  | 'pluspay'
+  | 'easywallet'
+  | 'icashpay'
+  | 'gamapay'
+  | 'pipay'
+  | 'samsungpay'
+  | 'all'
+  | (string & {});
 
 export interface CardReward {
   id: string;
@@ -60,9 +76,14 @@ export const mobilePayments: MobilePayment[] = [
   { id: 'applepay', name: 'Apple Pay' },
   { id: 'googlepay', name: 'Google Pay' },
   { id: 'jkopay', name: '街口支付' },
+  { id: 'easywallet', name: '悠遊付' },
+  { id: 'icashpay', name: 'icash Pay' },
   { id: 'taiwanpay', name: '台灣PAY' },
   { id: 'taishinpay', name: '台新Pay' },
   { id: 'pluspay', name: '全盈+PAY' },
+  { id: 'pipay', name: 'Pi 拍錢包' },
+  { id: 'gamapay', name: '橘子支付' },
+  { id: 'samsungpay', name: 'Samsung Pay' },
 ];
 
 export interface Store {

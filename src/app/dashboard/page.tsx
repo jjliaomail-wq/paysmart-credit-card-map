@@ -53,6 +53,9 @@ export default function DashboardPage() {
     toggleCard,
     ownedPaymentMethods,
     togglePaymentMethod,
+    customPaymentMethods,
+    addCustomPaymentMethod,
+    deleteCustomPaymentMethod,
     customCards,
     addNewCard,
     updateCardDetails,
@@ -83,6 +86,7 @@ export default function DashboardPage() {
   const [localSearch, setLocalSearch] = useState("");
   const [inlineGeminiKey, setInlineGeminiKey] = useState("");
   const [showInlineKeyInput, setShowInlineKeyInput] = useState(false);
+  const [newPaymentName, setNewPaymentName] = useState("");
 
   // AI smart search state
   const [aiQuery, setAiQuery] = useState("");
@@ -274,32 +278,8 @@ export default function DashboardPage() {
                 className="flex flex-col bg-card border border-primary/30 rounded-2xl shadow-sm hover:shadow-md transition-all group"
               >
                 <div className="flex items-center gap-3 p-3">
-                  {/* 卡片圖片 */}
-                  <div
-                    className="w-16 h-10 rounded-lg bg-muted overflow-hidden flex-shrink-0 shadow-sm cursor-pointer"
-                    onClick={() => router.push(`/dashboard/card/${card.id}`)}
-                  >
-                    <CardAvatar bank={card.bank} name={card.name} imageUrl={card.imageUrl} className="text-xs" />
-                  </div>
-
-                  {/* 卡片資訊 */}
-                  <div
-                    className="flex-1 min-w-0 cursor-pointer"
-                    onClick={() => router.push(`/dashboard/card/${card.id}`)}
-                  >
-                    <p className="font-bold text-sm truncate">{card.name}</p>
-                    <p className="text-[11px] text-muted-foreground">{card.bank} · 一般 {card.baseRate}%</p>
-                    {feedback && (
-                      <p className={`text-[10px] font-bold mt-0.5 ${feedback.type === 'up' ? 'text-emerald-600' : 'text-destructive'}`}>
-                        {feedback.type === 'up'
-                          ? '✓ 已評價：資訊準確'
-                          : `⚠ 已回報：${feedback.reason || '有誤'}${feedback.detail ? `（${feedback.detail}）` : ''}`}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* 操作按鈕 */}
-                  <div className="flex items-center gap-1 flex-shrink-0">
+                  {/* 操作按鈕（靠左放置，手機單手更好按） */}
+                  <div className="flex items-center gap-0.5 flex-shrink-0">
                     <button
                       type="button"
                       onClick={() => {
@@ -350,6 +330,30 @@ export default function DashboardPage() {
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
+                  </div>
+
+                  {/* 卡片資訊 */}
+                  <div
+                    className="flex-1 min-w-0 cursor-pointer"
+                    onClick={() => router.push(`/dashboard/card/${card.id}`)}
+                  >
+                    <p className="font-bold text-sm truncate">{card.name}</p>
+                    <p className="text-[11px] text-muted-foreground">{card.bank} · 一般 {card.baseRate}%</p>
+                    {feedback && (
+                      <p className={`text-[10px] font-bold mt-0.5 ${feedback.type === 'up' ? 'text-emerald-600' : 'text-destructive'}`}>
+                        {feedback.type === 'up'
+                          ? '✓ 已評價：資訊準確'
+                          : `⚠ 已回報：${feedback.reason || '有誤'}${feedback.detail ? `（${feedback.detail}）` : ''}`}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* 卡片圖片 */}
+                  <div
+                    className="w-14 h-9 rounded-lg bg-muted overflow-hidden flex-shrink-0 shadow-sm cursor-pointer"
+                    onClick={() => router.push(`/dashboard/card/${card.id}`)}
+                  >
+                    <CardAvatar bank={card.bank} name={card.name} imageUrl={card.imageUrl} className="text-xs" />
                   </div>
                 </div>
 
@@ -685,26 +689,31 @@ export default function DashboardPage() {
                   </div>
                 </div>
                 {showInlineKeyInput && (
-                  <div className="flex gap-2 pt-1">
-                    <input
-                      type="password"
-                      value={inlineGeminiKey}
-                      onChange={(e) => setInlineGeminiKey(e.target.value)}
-                      placeholder="貼上 Gemini API Key (AIza...)"
-                      className="flex-1 h-9 px-3 rounded-lg border border-border bg-background text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
-                    />
-                    <button
-                      onClick={() => {
-                        if (!inlineGeminiKey.trim()) return;
-                        setGeminiApiKey(inlineGeminiKey.trim());
-                        setInlineGeminiKey("");
-                        setShowInlineKeyInput(false);
-                      }}
-                      disabled={!inlineGeminiKey.trim()}
-                      className="px-3 h-9 rounded-lg bg-primary text-primary-foreground font-bold text-xs disabled:opacity-50"
-                    >
-                      儲存
-                    </button>
+                  <div className="space-y-1.5 pt-1">
+                    <div className="flex gap-2">
+                      <input
+                        type="password"
+                        value={inlineGeminiKey}
+                        onChange={(e) => setInlineGeminiKey(e.target.value)}
+                        placeholder="貼上 Gemini API Key (AIza...)"
+                        className="flex-1 h-9 px-3 rounded-lg border border-border bg-background text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/40"
+                      />
+                      <button
+                        onClick={() => {
+                          if (!inlineGeminiKey.trim()) return;
+                          setGeminiApiKey(inlineGeminiKey.trim());
+                          setInlineGeminiKey("");
+                          setShowInlineKeyInput(false);
+                        }}
+                        disabled={!inlineGeminiKey.trim()}
+                        className="px-3 h-9 rounded-lg bg-primary text-primary-foreground font-bold text-xs disabled:opacity-50"
+                      >
+                        儲存
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      用途：讓 AI 自動查詢新卡回饋並填寫（存在您自己的手機，不填也能手動新增或用 Google 搜尋）。
+                    </p>
                   </div>
                 )}
               </div>
@@ -912,26 +921,72 @@ export default function DashboardPage() {
           <Smartphone className="w-5 h-5 text-primary" />
           行動支付
         </h2>
-        <div className="grid grid-cols-2 gap-3">
-          {mobilePayments.map((method) => {
+        <div className="grid grid-cols-2 gap-3 mb-3">
+          {[...mobilePayments, ...(customPaymentMethods || [])].map((method) => {
             const isOwned = ownedPaymentMethods.includes(method.id);
+            const isCustom = String(method.id).startsWith('custom_pay_');
             return (
-              <button
+              <div
                 key={method.id}
-                onClick={() => togglePaymentMethod(method.id)}
                 className={`flex items-center justify-between p-3 border rounded-xl transition-all shadow-sm ${
                   isOwned ? "border-primary bg-primary/10" : "border-border bg-card hover:bg-muted/50"
                 }`}
               >
-                <span className="font-medium text-sm">{method.name}</span>
-                {isOwned ? (
-                  <CheckCircle2 className="w-5 h-5 text-primary" />
-                ) : (
-                  <div className="w-5 h-5 rounded-full border-2 border-muted-foreground/30" />
+                <button
+                  type="button"
+                  onClick={() => togglePaymentMethod(method.id)}
+                  className="flex items-center gap-2 flex-1 min-w-0 text-left"
+                >
+                  {isOwned ? (
+                    <CheckCircle2 className="w-5 h-5 text-primary flex-shrink-0" />
+                  ) : (
+                    <div className="w-5 h-5 rounded-full border-2 border-muted-foreground/30 flex-shrink-0" />
+                  )}
+                  <span className="font-medium text-sm truncate">{method.name}</span>
+                </button>
+                {isCustom && (
+                  <button
+                    type="button"
+                    onClick={() => deleteCustomPaymentMethod(method.id)}
+                    className="ml-1.5 p-1 text-muted-foreground hover:text-destructive rounded-md"
+                    title="刪除自訂行動支付"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 )}
-              </button>
+              </div>
             );
           })}
+        </div>
+
+        {/* 新增自訂行動支付 */}
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={newPaymentName}
+            onChange={(e) => setNewPaymentName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && newPaymentName.trim()) {
+                addCustomPaymentMethod(newPaymentName);
+                setNewPaymentName("");
+              }
+            }}
+            placeholder="新增其他行動支付（如：OPEN錢包、中油Pay）"
+            className="flex-1 h-10 px-3 rounded-xl border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              if (!newPaymentName.trim()) return;
+              addCustomPaymentMethod(newPaymentName);
+              setNewPaymentName("");
+            }}
+            disabled={!newPaymentName.trim()}
+            className="h-10 px-4 rounded-xl bg-primary text-primary-foreground text-sm font-bold disabled:opacity-50 flex items-center gap-1 flex-shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            新增
+          </button>
         </div>
       </section>
 
