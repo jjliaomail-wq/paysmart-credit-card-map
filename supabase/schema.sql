@@ -86,7 +86,57 @@ create policy "Allow anon insert usage_events"
   to anon, authenticated
   with check (true);
 
--- 4. 方便在 Supabase SQL Editor 直接查看使用者概況的統計檢視表
+-- 4. 聯盟推廣卡片表 (首頁與地圖推廣橫幅用，若無資料則自動使用本地預設)
+create table if not exists public.promoted_cards (
+  id uuid primary key default gen_random_uuid(),
+  card_id text unique,
+  name text not null,
+  bank text not null,
+  image_url text default '/cards/cube.png',
+  base_rate numeric default 1.0,
+  overseas_base_rate numeric default 1.0,
+  plans jsonb,
+  plan_details jsonb,
+  rewards jsonb default '[]'::jsonb,
+  excluded_base_store_ids jsonb,
+  official_url text,
+  affiliate_url text,
+  promo_highlight text,
+  priority_weight integer not null default 0,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+alter table public.promoted_cards enable row level security;
+
+drop policy if exists "Allow public read active promoted_cards" on public.promoted_cards;
+create policy "Allow public read active promoted_cards"
+  on public.promoted_cards
+  for select
+  to anon, authenticated
+  using (is_active = true);
+
+-- 5. 行動支付推廣表 (可選)
+create table if not exists public.payment_affiliates (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  affiliate_url text,
+  promo_highlight text,
+  priority_weight integer not null default 0,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+alter table public.payment_affiliates enable row level security;
+
+drop policy if exists "Allow public read active payment_affiliates" on public.payment_affiliates;
+create policy "Allow public read active payment_affiliates"
+  on public.payment_affiliates
+  for select
+  to anon, authenticated
+  using (is_active = true);
+
+-- 6. 方便在 Supabase SQL Editor 直接查看使用者概況的統計檢視表
 create or replace view public.daily_usage_summary as
 select
   date_trunc('day', created_at at time zone 'Asia/Taipei')::date as day,
