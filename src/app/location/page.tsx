@@ -88,18 +88,21 @@ export default function LocationPage() {
     spendAmount,
     promotedCards,
     fetchPromotedCards,
+    cloudCards,
+    fetchCloudCards,
   } = useCardStore();
 
   useEffect(() => {
     fetchPromotedCards();
-  }, [fetchPromotedCards]);
+    fetchCloudCards();
+  }, [fetchPromotedCards, fetchCloudCards]);
 
   const { isLoaded, loadError } = useJsApiLoader({
     id: "google-map-script",
     googleMapsApiKey: googleMapsApiKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "",
   });
 
-  const allCards = getMergedCards(mockCards, customCards);
+  const allCards = getMergedCards(cloudCards.length ? cloudCards : mockCards, customCards);
 
   const [map, setMap] = useState<google.maps.Map | null>(null);
   const [userLocation, setUserLocation] = useState<google.maps.LatLngLiteral | null>(currentLocation);

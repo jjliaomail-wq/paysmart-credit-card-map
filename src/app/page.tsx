@@ -438,6 +438,8 @@ export default function Home() {
     clearStoreFeedback,
     promotedCards,
     fetchPromotedCards,
+    cloudCards,
+    fetchCloudCards,
   } = useCardStore();
   const router = useRouter();
   const [locationStatus, setLocationStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
@@ -448,15 +450,16 @@ export default function Home() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
 
-  // 進入頁面時累積記錄瀏覽次數，並動態自 Supabase 讀取最新聯盟行銷推廣清單
+  // 進入頁面時累積記錄瀏覽次數，並動態自 Supabase 讀取最新聯盟行銷與雲端信用卡設定
   useEffect(() => {
     recordPageView();
     fetchPromotedCards();
-  }, [recordPageView, fetchPromotedCards]);
+    fetchCloudCards();
+  }, [recordPageView, fetchPromotedCards, fetchCloudCards]);
 
   // 純反應式即時重算：一旦錢包內容、方案、策略模式、金額變更，零延遲瞬間重算排序
   const recommendations: StoreRecommendation[] = useMemo(() => {
-    const allCards = getMergedCards(mockCards, customCards);
+    const allCards = getMergedCards(cloudCards.length ? cloudCards : mockCards, customCards);
 
     const distances = nearbyStores.map(store => ({
       store,
@@ -615,7 +618,7 @@ export default function Home() {
         isNearest={isNearest}
         label={label}
         currentFeedback={feedbackMap[rec.store.id]}
-        onSetFeedback={(type, reason) => setStoreFeedback(rec.store.id, type, reason)}
+        onSetFeedback={(type, reason) => setStoreFeedback(rec.store.id, type, reason, undefined, rec.store.name)}
         onClearFeedback={() => clearStoreFeedback(rec.store.id)}
         hasCards={hasCards}
         onPress={() => { setPendingStoreId(rec.store.id); router.push('/location'); }}

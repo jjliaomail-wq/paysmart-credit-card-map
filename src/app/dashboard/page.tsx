@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useCardStore } from "@/store/useCardStore";
 import { mockCards, mobilePayments, CreditCard, CardReward, PaymentMethod } from "@/data/mockData";
 import { getMergedCards } from "@/utils/cardUtils";
@@ -68,8 +68,14 @@ export default function DashboardPage() {
     cardFeedbackMap,
     setCardFeedback,
     clearCardFeedback,
+    cloudCards,
+    fetchCloudCards,
   } = useCardStore();
   const router = useRouter();
+
+  useEffect(() => {
+    fetchCloudCards();
+  }, [fetchCloudCards]);
 
   // Card feedback UI state
   const [feedbackOpenCardId, setFeedbackOpenCardId] = useState<string | null>(null);
@@ -97,8 +103,8 @@ export default function DashboardPage() {
   // Section collapse
   const [showAddSection, setShowAddSection] = useState(ownedCardIds.length === 0);
 
-  // Combine mock cards and custom cards
-  const allCards = getMergedCards(mockCards, customCards);
+  // Combine cloud/mock cards and custom cards
+  const allCards = getMergedCards(cloudCards.length ? cloudCards : mockCards, customCards);
   const trimmedSearch = localSearch.trim().toLowerCase();
   const filteredCards = trimmedSearch
     ? allCards.filter(
@@ -822,10 +828,7 @@ export default function DashboardPage() {
             {/* ── 銀行手風琴 ── */}
             <div className="grid grid-cols-1 gap-2.5">
               {filteredBanks.map((bank) => {
-                const bankCards = [
-                  ...mockCards.map((c) => customCards[c.id] || c),
-                  ...Object.values(customCards).filter((c) => !mockCards.find((mc) => mc.id === c.id)),
-                ].filter((c) => c.bank === bank);
+                const bankCards = allCards.filter((c) => c.bank === bank);
 
                 const isExpanded = expandedBank === bank;
                 const ownedInBank = bankCards.filter((c) => ownedCardIds.includes(c.id)).length;

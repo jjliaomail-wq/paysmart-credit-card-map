@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { PaymentMethod, CreditCard, CardReward, MobilePayment, mockCards } from '@/data/mockData';
 import { createClient } from '@/lib/supabase/client';
+import { syncFeedbackToSupabase, trackUsageEvent, fetchCloudCardsConfig } from '@/lib/supabase/sync';
 
 export interface CustomCard extends CreditCard {
   selectedPlan?: string;
@@ -53,6 +54,8 @@ interface CardStore {
   spendAmount: number;
 
   // 聯盟行銷與推廣卡片 (Supabase 雲端動態同步)
+  cloudCards: CreditCard[];
+  fetchCloudCards: () => Promise<void>;
   promotedCards: CreditCard[];
   paymentAffiliates: Record<string, unknown>[];
   isPromotedLoading: boolean;
@@ -66,7 +69,7 @@ interface CardStore {
 
   recordPageView: () => void;
   recordUsage: () => void;
-  setStoreFeedback: (storeId: string, type: 'up' | 'down', reason?: string, detail?: string) => void;
+  setStoreFeedback: (storeId: string, type: 'up' | 'down', reason?: string, detail?: string, storeName?: string) => void;
   clearStoreFeedback: (storeId: string) => void;
   setCardFeedback: (cardId: string, type: 'up' | 'down', reason?: string, detail?: string) => void;
   clearCardFeedback: (cardId: string) => void;
@@ -126,7 +129,14 @@ export const useCardStore = create<CardStore>()(
       pageViewCount: 1,
       usageCount: 0,
 
-      // 聯盟推廣卡預設以本地 mockCards 為初始 fallback
+      // 聯盟推廣卡與雲端卡預設以本地 mockCards 為初始 fallback
+      cloudCards: mockCards,
+      fetchCloudCards: async () => {
+        const merged = await fetchCloudCardsConfig();
+        if (merged && merged.length > 0) {
+          set({ cloudCards: merged });
+        }
+      },
       promotedCards: mockCards
         .filter((c) => c.isPromoted)
         .sort((a, b) => (b.priorityWeight ?? 0) - (a.priorityWeight ?? 0)),
@@ -223,37 +233,75 @@ export const useCardStore = create<CardStore>()(
         }
       },
 
-      recordPageView: () => set((state) => ({ pageViewCount: (state.pageViewCount || 0) + 1 })),
-      recordUsage: () => set((state) => ({ usageCount: (state.usageCount || 0) + 1 })),
-      setStoreFeedback: (storeId, type, reason, detail) => set((state) => ({
-        usageCount: (state.usageCount || 0) + 1,
-        feedbackMap: {
-          ...state.feedbackMap,
-          [storeId]: {
-            type,
-            reason,
-            detail,
-            createdAt: Date.now(),
+      recordPageView: () => {
+        set((state) => ({ pageViewCount: (state.pageViewCount || 0) + 1 }));
+        void trackUsageEvent('page_view');
+      },
+      recordUsage: () => {
+        set((state) => ({ usageCount: (state.usageCount || 0) + 1 }));
+        void trackUsageEvent('usage');
+      },
+      setStoreFeedback: (storeId, type, reason, detail, storeName) => {
+        set((state) => ({
+          usageCount: (state.usageCount || 0) + 1,
+          feedbackMap: {
+            ...state.feedbackMap,
+            [storeId]: {
+              type,
+              reason,
+              detail,
+              createdAt: Date.now(),
+            }
           }
-        }
-      })),
+        }));
+        void syncFeedbackToSupabase({
+          targetType: 'store',
+          targetId: storeId,
+          targetName: storeName,
+          voteType: type,
+          reason,
+          detail,
+        });
+        void trackUsageEvent('feedback', undefined, {
+          targetType: 'store',
+          targetId: storeId,
+          voteType: type,
+        });
+      },
       clearStoreFeedback: (storeId) => set((state) => {
         const newFeedbackMap = { ...state.feedbackMap };
         delete newFeedbackMap[storeId];
         return { feedbackMap: newFeedbackMap };
       }),
-      setCardFeedback: (cardId, type, reason, detail) => set((state) => ({
-        usageCount: (state.usageCount || 0) + 1,
-        cardFeedbackMap: {
-          ...state.cardFeedbackMap,
-          [cardId]: {
-            type,
-            reason,
-            detail,
-            createdAt: Date.now(),
+      setCardFeedback: (cardId, type, reason, detail) => {
+        const state = get();
+        const card = state.customCards[cardId] || state.cloudCards.find((c) => c.id === cardId) || mockCards.find((c) => c.id === cardId);
+        set((prev) => ({
+          usageCount: (prev.usageCount || 0) + 1,
+          cardFeedbackMap: {
+            ...prev.cardFeedbackMap,
+            [cardId]: {
+              type,
+              reason,
+              detail,
+              createdAt: Date.now(),
+            }
           }
-        }
-      })),
+        }));
+        void syncFeedbackToSupabase({
+          targetType: 'card',
+          targetId: cardId,
+          targetName: card ? `${card.bank} ${card.name}` : undefined,
+          voteType: type,
+          reason,
+          detail,
+        });
+        void trackUsageEvent('feedback', undefined, {
+          targetType: 'card',
+          targetId: cardId,
+          voteType: type,
+        });
+      },
       clearCardFeedback: (cardId) => set((state) => {
         const newMap = { ...state.cardFeedbackMap };
         delete newMap[cardId];
