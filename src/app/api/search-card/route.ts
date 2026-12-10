@@ -56,9 +56,14 @@ function isModelUnavailableError(errText: string): boolean {
   const lower = errText.toLowerCase();
   return (
     errText.includes('404') ||
+    errText.includes('503') ||
+    errText.includes('500') ||
     lower.includes('not found') ||
     lower.includes('no longer available') ||
-    lower.includes('is not supported')
+    lower.includes('is not supported') ||
+    lower.includes('high demand') ||
+    lower.includes('overloaded') ||
+    lower.includes('unavailable')
   );
 }
 
@@ -110,6 +115,14 @@ function formatFriendlyGeminiError(errText: string): string {
   }
   if (errText.includes('403') || lower.includes('permission_denied') || lower.includes('not enabled')) {
     return '這組金鑰沒有使用 Gemini API 的權限（可能設了網域限制，或專案沒開通 Generative Language API）。建議到 Google AI Studio 直接重新產生一把新金鑰。';
+  }
+  if (
+    errText.includes('503') ||
+    lower.includes('high demand') ||
+    lower.includes('overloaded') ||
+    lower.includes('unavailable')
+  ) {
+    return '✅ 你的金鑰是有效的！只是 Google AI 伺服器目前暫時塞車（503 高負載），請等 10～30 秒後再按一次測試或搜尋。';
   }
   if (
     errText.includes('404') ||
