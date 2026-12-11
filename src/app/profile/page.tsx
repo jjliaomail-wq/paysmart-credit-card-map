@@ -478,11 +478,31 @@ export default function ProfilePage() {
       </div>
 
       {/* 隱私與安全說明 */}
-      <div className="flex items-start gap-2.5 p-4 rounded-xl bg-muted/20 border border-dashed border-border text-xs text-muted-foreground">
+      <div className="flex items-start gap-2.5 p-4 rounded-xl bg-muted/20 border border-dashed border-border text-xs text-muted-foreground mb-6">
         <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0 mt-0.5" />
         <p className="leading-relaxed">
           您的 API 金鑰與國籍偏好設定均儲存於本機 LocalStorage，絕不上傳至任何外部後端或伺服器，保障您的帳戶與隱私安全。
         </p>
+      </div>
+
+      {/* 5. 軟體資訊、聯絡合作與法規警語 */}
+      <div className="bg-card border border-border rounded-2xl p-5 shadow-sm text-xs text-muted-foreground space-y-2.5">
+        <div className="flex items-center justify-between">
+          <span className="font-bold text-foreground text-sm">PaySmart 智慧刷卡決策</span>
+          <span className="px-2 py-0.5 rounded-full bg-muted text-foreground font-mono text-[11px]">v0.1.0</span>
+        </div>
+        <p>
+          聯絡與商務合作：{" "}
+          <a
+            href="mailto:zuzusun.jp@gmail.com"
+            className="text-primary font-medium hover:underline"
+          >
+            zuzusun.jp@gmail.com
+          </a>
+        </p>
+        <div className="pt-2 border-t border-border/60 text-[11px] leading-relaxed text-amber-700 dark:text-amber-300 font-medium">
+          ⚠️ 謹慎理財 信用至上。網站內已依法規配置「謹慎理財 信用至上」警語，且不提供任何私下退佣返利。
+        </div>
       </div>
     </div>
   );
