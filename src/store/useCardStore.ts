@@ -2,7 +2,14 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { PaymentMethod, CreditCard, CardReward, MobilePayment, mockCards } from '@/data/mockData';
 import { createClient } from '@/lib/supabase/client';
-import { syncFeedbackToSupabase, trackUsageEvent, fetchCloudCardsConfig } from '@/lib/supabase/sync';
+import {
+  syncFeedbackToSupabase,
+  trackUsageEvent,
+  fetchCloudCardsConfig,
+  fetchCloudFeedbackStats,
+  CloudFeedbackSummary,
+  StoreCashAlert,
+} from '@/lib/supabase/sync';
 
 export interface CustomCard extends CreditCard {
   selectedPlan?: string;
@@ -55,7 +62,12 @@ interface CardStore {
 
   // 聯盟行銷與推廣卡片 (Supabase 雲端動態同步)
   cloudCards: CreditCard[];
+  cardUpdatedAtMap: Record<string, { updatedAt: number; source: 'ai' | 'cloud' | 'manual' }>;
+  markCardRewardUpdated: (cardId: string, source: 'ai' | 'cloud' | 'manual') => void;
   fetchCloudCards: () => Promise<void>;
+  cloudFeedbackByTarget: Record<string, CloudFeedbackSummary>;
+  storeCashAlerts: Record<string, StoreCashAlert>;
+  fetchCloudFeedback: () => Promise<void>;
   promotedCards: CreditCard[];
   paymentAffiliates: Record<string, unknown>[];
   isPromotedLoading: boolean;
@@ -131,10 +143,34 @@ export const useCardStore = create<CardStore>()(
 
       // 聯盟推廣卡與雲端卡預設以本地 mockCards 為初始 fallback
       cloudCards: mockCards,
+      cardUpdatedAtMap: {},
+      markCardRewardUpdated: (cardId, source) => set((state) => ({
+        cardUpdatedAtMap: {
+          ...state.cardUpdatedAtMap,
+          [cardId]: { updatedAt: Date.now(), source },
+        },
+      })),
       fetchCloudCards: async () => {
-        const merged = await fetchCloudCardsConfig();
-        if (merged && merged.length > 0) {
-          set({ cloudCards: merged });
+        const result = await fetchCloudCardsConfig();
+        if (result && result.cards.length > 0) {
+          set((state) => ({
+            cloudCards: result.cards,
+            cardUpdatedAtMap: {
+              ...state.cardUpdatedAtMap,
+              ...result.updatedAtMap,
+            },
+          }));
+        }
+      },
+      cloudFeedbackByTarget: {},
+      storeCashAlerts: {},
+      fetchCloudFeedback: async () => {
+        const agg = await fetchCloudFeedbackStats();
+        if (agg) {
+          set({
+            cloudFeedbackByTarget: agg.byTarget,
+            storeCashAlerts: agg.cashAlertsByStore,
+          });
         }
       },
       promotedCards: mockCards
@@ -261,6 +297,8 @@ export const useCardStore = create<CardStore>()(
           voteType: type,
           reason,
           detail,
+        }).then(() => {
+          void get().fetchCloudFeedback();
         });
         void trackUsageEvent('feedback', undefined, {
           targetType: 'store',
@@ -403,14 +441,22 @@ export const useCardStore = create<CardStore>()(
             customCards: {
               ...state.customCards,
               [cardId]: { ...mockCard, ...updates }
-            }
+            },
+            cardUpdatedAtMap: {
+              ...state.cardUpdatedAtMap,
+              [cardId]: { updatedAt: Date.now(), source: state.cardUpdatedAtMap[cardId]?.source || 'manual' },
+            },
           };
         }
         return {
           customCards: {
             ...state.customCards,
             [cardId]: { ...card, ...updates }
-          }
+          },
+          cardUpdatedAtMap: {
+            ...state.cardUpdatedAtMap,
+            [cardId]: { updatedAt: Date.now(), source: state.cardUpdatedAtMap[cardId]?.source || 'manual' },
+          },
         };
       }),
 
@@ -547,7 +593,11 @@ export const useCardStore = create<CardStore>()(
             ...state.customCards,
             [id]: { ...card, id }
           },
-          ownedCardIds: [...state.ownedCardIds, id]
+          ownedCardIds: [...state.ownedCardIds, id],
+          cardUpdatedAtMap: {
+            ...state.cardUpdatedAtMap,
+            [id]: { updatedAt: Date.now(), source: 'ai' },
+          },
         }));
         return id;
       },

@@ -59,6 +59,7 @@ export default function DashboardPage() {
     customCards,
     addNewCard,
     updateCardDetails,
+    markCardRewardUpdated,
     deleteCard,
     geminiApiKey,
     setGeminiApiKey,
@@ -466,7 +467,8 @@ export default function DashboardPage() {
                                 }))
                               : card.rewards,
                           });
-                          setRefreshCardMsg(`✓ 已依 ${dateStamp} 最新資訊更新此卡回饋`);
+                          markCardRewardUpdated(card.id, "ai");
+                          setRefreshCardMsg(`✓ 已依 ${dateStamp} 最新資訊更新此卡回饋（舊評價已自動淡化提醒）`);
                         } catch {
                           setRefreshCardMsg("⚠️ 網路錯誤，請稍後再試");
                         } finally {

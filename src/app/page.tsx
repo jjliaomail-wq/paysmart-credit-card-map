@@ -1,16 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { Search, MapPin, CreditCard, Navigation, Loader2, Info, Building2, ThumbsUp, ThumbsDown, AlertTriangle, ChevronRight, Calendar, Sparkles, Infinity as InfinityIcon, Calculator, Flame, CheckCircle2, AlertCircle, Eye, Activity } from "lucide-react";
+import { Search, MapPin, CreditCard, Navigation, Loader2, Info, Building2, ThumbsUp, AlertTriangle, ChevronRight, Calendar, Sparkles, Infinity as InfinityIcon, Calculator, Flame, CheckCircle2, Eye, Activity } from "lucide-react";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { useCardStore, StoreFeedback } from "@/store/useCardStore";
+import { useCardStore } from "@/store/useCardStore";
 import { mockStores, mockCards, Store, mobilePayments } from "@/data/mockData";
 import { getBestCardsForStore, getPromotedCardRecommendation, getMergedCards, EvaluatedReward, StrategyMode, PromotedCardRecommendation } from "@/utils/cardUtils";
 import { getLocalizedStore } from "@/utils/storeLocalization";
 import { CardAvatar } from "@/components/ui/CardAvatar";
 import { AffiliatePromoBanner } from "@/components/features/AffiliatePromoBanner";
 import { fetchNearbyStoresCached, shouldFetchForMovement, GPS_DEBOUNCE_MS } from "@/lib/placesCache";
+import {
+  PaymentVoteControls,
+  StoreCashAlertBanner,
+  CashFirstRankingCard,
+  isHighCashOnlyRatio,
+} from "@/components/features/PaymentFeedbackWidget";
+import { StoreCashAlert } from "@/lib/supabase/sync";
 
 function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
   const R = 6371; // km
@@ -29,44 +36,32 @@ interface StoreRecommendation {
   bestCards: EvaluatedReward[];
 }
 
-const DOWNVOTE_REASONS = [
-  { id: 'no_credit_card', label: '不可用信用卡', icon: '💳', desc: '店家不支援刷卡或無此行動支付' },
-  { id: 'no_reward', label: '沒有回饋', icon: '📉', desc: '實際消費未獲回饋或趴數不符' },
-  { id: 'system_error', label: '系統失誤', icon: '🤖', desc: '店家分類錯誤或活動條件不符' },
-  { id: 'other', label: '其他原因', icon: '💬', desc: '其他資訊異常' },
-];
-
-// ── 推薦卡片 Carousel 組件（含 dot 指示器與反饋原因選擇器）─────────────
+// ── 推薦卡片 Carousel 組件（每張支付方式卡片皆可獨立評價）─────────────
 function CardRecommendationItem({
   rec,
   displayCards,
   isNearest,
   label,
-  currentFeedback,
-  onSetFeedback,
-  onClearFeedback,
+  cashAlert,
+  hasLocalCashReport,
   hasCards,
   onPress,
   strategyMode,
-  spendAmount,
   promotedCard
 }: {
   rec: StoreRecommendation;
   displayCards: EvaluatedReward[];
   isNearest: boolean;
   label: string;
-  currentFeedback?: StoreFeedback;
-  onSetFeedback: (type: 'up' | 'down', reason?: string) => void;
-  onClearFeedback: () => void;
+  cashAlert?: StoreCashAlert;
+  hasLocalCashReport?: boolean;
   hasCards: boolean;
   onPress: () => void;
   strategyMode: StrategyMode;
-  spendAmount: number;
   promotedCard?: PromotedCardRecommendation | null;
 }) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [activeIdx, setActiveIdx] = useState(0);
-  const [showReasons, setShowReasons] = useState(false);
 
   const handleScroll = () => {
     const el = scrollRef.current;
@@ -83,10 +78,13 @@ function CardRecommendationItem({
     el.scrollTo({ left: cardWidth * idx, behavior: 'smooth' });
   };
 
+  const cashFirst = isHighCashOnlyRatio(cashAlert, hasLocalCashReport);
   const topCard = displayCards[0];
-  const topBadgeText = strategyMode === 'amount' && topCard
-    ? `預估回饋 $${topCard.rewardInfo.estimatedReward}`
-    : topCard ? `最高 ${topCard.rewardInfo.totalRate.toFixed(1)}%` : '';
+  const topBadgeText = cashFirst
+    ? '💵 建議現金支付'
+    : strategyMode === 'amount' && topCard
+      ? `預估回饋 $${topCard.rewardInfo.estimatedReward}`
+      : topCard ? `最高 ${topCard.rewardInfo.totalRate.toFixed(1)}%` : '';
 
   return (
     <div
@@ -119,139 +117,20 @@ function CardRecommendationItem({
             <span className="text-xs font-medium text-muted-foreground">
               推薦支付組合
               {displayCards.length > 1 && (
-                <span className="ml-1 text-[10px] text-muted-foreground/60">（左右滑動）</span>
+                <span className="ml-1 text-[10px] text-muted-foreground/60">（左右滑動 · 可對各支付評價）</span>
               )}
             </span>
-            <div className="flex items-center gap-2">
-              <span className="inline-block px-2 py-0.5 bg-green-100 text-green-700 text-xs font-bold rounded-full">
-                {topBadgeText}
-              </span>
-              <div className="flex items-center gap-1 border-l pl-2" onClick={e => e.stopPropagation()}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (currentFeedback?.type === 'up') {
-                      onClearFeedback();
-                    } else {
-                      onSetFeedback('up');
-                      setShowReasons(false);
-                    }
-                  }}
-                  className={`p-1 rounded-full transition-all hover:bg-muted ${currentFeedback?.type === 'up' ? 'text-green-600 bg-green-50 ring-1 ring-green-400' : 'text-muted-foreground'}`}
-                  title="推薦準確 (好評)"
-                >
-                  <ThumbsUp className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (currentFeedback?.type === 'down') {
-                      setShowReasons(prev => !prev);
-                    } else {
-                      setShowReasons(true);
-                    }
-                  }}
-                  className={`p-1 rounded-full transition-all hover:bg-muted ${currentFeedback?.type === 'down' ? 'text-red-600 bg-red-50 ring-1 ring-red-400' : 'text-muted-foreground'}`}
-                  title="回饋有誤 (反讚並反饋原因)"
-                >
-                  <ThumbsDown className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
+            <span className="inline-block px-2 py-0.5 bg-green-100 text-green-700 text-xs font-bold rounded-full">
+              {topBadgeText}
+            </span>
           </div>
 
-          {/* 反讚原因選擇器 (不可用信用卡 / 沒有回饋 / 系統失誤等) */}
-          {showReasons && (
-            <div
-              className="mx-3 my-2 p-2.5 rounded-xl bg-destructive/10 border border-destructive/20 animate-in fade-in zoom-in-95 duration-150"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-bold text-destructive flex items-center gap-1">
-                  <AlertCircle className="w-3.5 h-3.5" />
-                  請選擇反讚原因（讓大家與系統知道）：
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowReasons(false)}
-                  className="text-muted-foreground hover:text-foreground text-xs p-0.5"
-                >
-                  ✕
-                </button>
-              </div>
-              <div className="grid grid-cols-2 gap-1.5">
-                {DOWNVOTE_REASONS.map((r) => (
-                  <button
-                    key={r.id}
-                    type="button"
-                    onClick={() => {
-                      onSetFeedback('down', r.label);
-                      setShowReasons(false);
-                    }}
-                    className={`text-left p-2 rounded-lg border text-xs transition-all flex flex-col ${currentFeedback?.type === 'down' && currentFeedback?.reason === r.label
-                      ? 'bg-destructive/20 border-destructive text-destructive font-bold shadow-2xs'
-                      : 'bg-background hover:bg-muted border-border text-foreground'
-                      }`}
-                  >
-                    <span className="font-semibold flex items-center gap-1">
-                      <span>{r.icon}</span> {r.label}
-                    </span>
-                    <span className="text-[10px] text-muted-foreground leading-tight mt-0.5">{r.desc}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* 已反饋原因通知條 */}
-          {!showReasons && currentFeedback?.type === 'down' && (
-            <div
-              className="mx-3 my-1.5 flex items-center justify-between text-[11px] text-destructive bg-destructive/10 border border-destructive/20 px-2.5 py-1 rounded-lg animate-in fade-in duration-100"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <span className="flex items-center gap-1 font-medium">
-                <AlertCircle className="w-3 h-3 flex-shrink-0" />
-                已反饋問題：<strong>{currentFeedback.reason || '不推薦'}</strong>
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowReasons(true)}
-                  className="text-destructive underline text-[10px] hover:opacity-80 font-semibold"
-                >
-                  修改原因
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onClearFeedback()}
-                  className="text-muted-foreground hover:text-destructive text-[10px] font-bold"
-                  title="清除反饋"
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-          )}
-
-          {!showReasons && currentFeedback?.type === 'up' && (
-            <div
-              className="mx-3 my-1.5 flex items-center justify-between text-[11px] text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-lg animate-in fade-in duration-100"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <span className="flex items-center gap-1 font-medium">
-                <CheckCircle2 className="w-3 h-3 flex-shrink-0" />
-                已標記此店家回饋準確
-              </span>
-              <button
-                type="button"
-                onClick={() => onClearFeedback()}
-                className="text-muted-foreground hover:text-emerald-700 text-[10px] font-bold"
-                title="清除反饋"
-              >
-                ✕
-              </button>
-            </div>
-          )}
+          {/* 社群回報「僅收現金 / 不可刷卡」警示條（所有人可見） */}
+          <StoreCashAlertBanner
+            storeId={rec.store.id}
+            cashAlert={cashAlert}
+            hasLocalCashReport={hasLocalCashReport}
+          />
 
           {/* Horizontal scroll carousel */}
           <div
@@ -261,6 +140,9 @@ function CardRecommendationItem({
             style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
             onClick={e => e.stopPropagation()}
           >
+            {/* 若高比例回報不可刷卡，將「現金支付」排在第一個位置 */}
+            {cashFirst && <CashFirstRankingCard cashAlert={cashAlert} compact={true} />}
+
             {/* 若市場推廣卡回饋高於手頭持卡，插入推薦申辦選項；無更高則照舊不顯示 */}
             {promotedCard && (
               <div
@@ -302,71 +184,86 @@ function CardRecommendationItem({
             {displayCards.map((card, cardIdx) => {
               const { planMatched, requiredPlan, totalRate, paymentMethod, isUncapped, estimatedReward, dateHint } = card.rewardInfo;
               const needsPlanSwitch = !planMatched && !!requiredPlan;
+              const paymentLabel = mobilePayments.find(m => m.id === paymentMethod)?.name || '實體卡';
+              const rankNumber = cashFirst ? cardIdx + 2 : cardIdx + 1;
               return (
                 <div
-                  key={`${card.card.id}-${cardIdx}`}
-                  className={`flex-shrink-0 snap-start flex items-center gap-2.5 rounded-lg px-2.5 py-2 border min-w-[220px] max-w-[280px] ${needsPlanSwitch
+                  key={`${card.card.id}-${paymentMethod}-${cardIdx}`}
+                  className={`flex-shrink-0 snap-start flex flex-col justify-between rounded-lg px-2.5 py-2 border min-w-[240px] max-w-[290px] ${needsPlanSwitch
                     ? 'bg-amber-50/60 border-amber-300/60 dark:bg-amber-950/30 dark:border-amber-700/40'
                     : 'bg-muted/40 border-border/40'
                     }`}
                 >
-                  {/* Rank badge */}
-                  <div className={`flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold ${cardIdx === 0 ? 'bg-yellow-400 text-yellow-900' :
-                    cardIdx === 1 ? 'bg-zinc-300 text-zinc-700' :
-                      'bg-amber-600/80 text-white'
-                    }`}>
-                    {cardIdx + 1}
-                  </div>
-                  {/* Card image */}
-                  <div className="w-11 h-7 rounded-md bg-muted overflow-hidden flex-shrink-0 border border-border/60">
-                    <CardAvatar bank={card.card.bank} name={card.card.name} imageUrl={card.card.imageUrl} />
-                  </div>
-                  {/* Info */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-1 mb-0.5">
-                      <span className="text-[11px] font-bold text-foreground truncate">{card.card.name}</span>
-                      <div className="flex items-center gap-1 flex-shrink-0">
-                        {isUncapped && (
-                          <span className="text-[9px] px-1 py-0.2 bg-blue-100 text-blue-700 rounded font-semibold" title="無上限回饋">
-                            無上限
+                  <div className="flex items-center gap-2.5">
+                    {/* Rank badge */}
+                    <div className={`flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold ${rankNumber === 1 ? 'bg-yellow-400 text-yellow-900' :
+                      rankNumber === 2 ? 'bg-zinc-300 text-zinc-700' :
+                        'bg-amber-600/80 text-white'
+                      }`}>
+                      {rankNumber}
+                    </div>
+                    {/* Card image */}
+                    <div className="w-11 h-7 rounded-md bg-muted overflow-hidden flex-shrink-0 border border-border/60">
+                      <CardAvatar bank={card.card.bank} name={card.card.name} imageUrl={card.card.imageUrl} />
+                    </div>
+                    {/* Info */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1 mb-0.5">
+                        <span className="text-[11px] font-bold text-foreground truncate">{card.card.name}</span>
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          {isUncapped && (
+                            <span className="text-[9px] px-1 py-0.2 bg-blue-100 text-blue-700 rounded font-semibold" title="無上限回饋">
+                              無上限
+                            </span>
+                          )}
+                          <span className={`text-[10px] font-bold px-1.5 rounded-full ${needsPlanSwitch
+                            ? 'text-amber-700 bg-amber-100'
+                            : 'text-green-700 bg-green-100'
+                            }`}>
+                            {strategyMode === 'amount' ? `$${estimatedReward} (${totalRate.toFixed(1)}%)` : `${totalRate.toFixed(1)}%`}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 flex-wrap">
+                        {strategyMode === 'max_rate' && needsPlanSwitch ? (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              useCardStore.getState().updateCardPlan(card.card.id, requiredPlan);
+                            }}
+                            className="text-[9px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-700 px-1.5 py-0.5 rounded-full flex items-center gap-0.5 transition-colors cursor-pointer shadow-2xs"
+                            title={`點擊立即切換為「${requiredPlan}」`}
+                          >
+                            ⚡ 切換至「{requiredPlan}」
+                          </button>
+                        ) : (card.rewardInfo.selectedPlan || requiredPlan) ? (
+                          <span className="text-[9px] font-bold bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full flex items-center gap-0.5">
+                            ✓ {card.rewardInfo.selectedPlan || requiredPlan}
+                          </span>
+                        ) : null}
+                        {dateHint && (
+                          <span className="text-[9px] font-medium text-amber-600 bg-amber-50 px-1 rounded">
+                            {dateHint}
                           </span>
                         )}
-                        <span className={`text-[10px] font-bold px-1.5 rounded-full ${needsPlanSwitch
-                          ? 'text-amber-700 bg-amber-100'
-                          : 'text-green-700 bg-green-100'
-                          }`}>
-                          {strategyMode === 'amount' ? `$${estimatedReward} (${totalRate.toFixed(1)}%)` : `${totalRate.toFixed(1)}%`}
+                        <span className="text-[9px] text-muted-foreground truncate">
+                          {paymentLabel}
                         </span>
                       </div>
                     </div>
-                    <div className="flex items-center gap-1 flex-wrap">
-                      {strategyMode === 'max_rate' && needsPlanSwitch ? (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            useCardStore.getState().updateCardPlan(card.card.id, requiredPlan);
-                          }}
-                          className="text-[9px] font-bold bg-amber-100 hover:bg-amber-200 text-amber-700 px-1.5 py-0.5 rounded-full flex items-center gap-0.5 transition-colors cursor-pointer shadow-2xs"
-                          title={`點擊立即切換為「${requiredPlan}」`}
-                        >
-                          ⚡ 切換至「{requiredPlan}」
-                        </button>
-                      ) : (card.rewardInfo.selectedPlan || requiredPlan) ? (
-                        <span className="text-[9px] font-bold bg-green-100 text-green-700 px-1.5 py-0.5 rounded-full flex items-center gap-0.5">
-                          ✓ {card.rewardInfo.selectedPlan || requiredPlan}
-                        </span>
-                      ) : null}
-                      {dateHint && (
-                        <span className="text-[9px] font-medium text-amber-600 bg-amber-50 px-1 rounded">
-                          {dateHint}
-                        </span>
-                      )}
-                      <span className="text-[9px] text-muted-foreground truncate">
-                        {mobilePayments.find(m => m.id === paymentMethod)?.name || '實體卡'}
-                      </span>
-                    </div>
                   </div>
+
+                  {/* 針對此店家 + 此支付方式的評價（含反讚原因比例、現金提醒與舊評價淡化） */}
+                  <PaymentVoteControls
+                    storeId={rec.store.id}
+                    storeName={rec.store.name}
+                    cardId={card.card.id}
+                    cardName={card.card.name}
+                    paymentMethod={paymentMethod}
+                    paymentLabel={paymentLabel}
+                    compact={true}
+                  />
                 </div>
               );
             })}
@@ -434,12 +331,12 @@ export default function Home() {
     feedbackMap,
     recordPageView,
     recordUsage,
-    setStoreFeedback,
-    clearStoreFeedback,
     promotedCards,
     fetchPromotedCards,
     cloudCards,
     fetchCloudCards,
+    storeCashAlerts,
+    fetchCloudFeedback,
   } = useCardStore();
   const router = useRouter();
   const [locationStatus, setLocationStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
@@ -450,12 +347,13 @@ export default function Home() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
 
-  // 進入頁面時累積記錄瀏覽次數，並動態自 Supabase 讀取最新聯盟行銷與雲端信用卡設定
+  // 進入頁面時累積記錄瀏覽次數，並動態自 Supabase 讀取最新聯盟行銷、雲端信用卡設定與社群評價
   useEffect(() => {
     recordPageView();
     fetchPromotedCards();
     fetchCloudCards();
-  }, [recordPageView, fetchPromotedCards, fetchCloudCards]);
+    fetchCloudFeedback();
+  }, [recordPageView, fetchPromotedCards, fetchCloudCards, fetchCloudFeedback]);
 
   // 純反應式即時重算：一旦錢包內容、方案、策略模式、金額變更，零延遲瞬間重算排序
   const recommendations: StoreRecommendation[] = useMemo(() => {
@@ -597,7 +495,7 @@ export default function Home() {
     // 最多顯示前 3 名
     const displayCards = liveBestCards.slice(0, 3);
 
-    const allCards = getMergedCards(mockCards, customCards);
+    const allCards = getMergedCards(cloudCards.length ? cloudCards : mockCards, customCards);
 
     const promotedCard = getPromotedCardRecommendation(
       rec.store.id,
@@ -609,6 +507,12 @@ export default function Home() {
     );
 
     const liveRec = { ...rec, bestCards: liveBestCards };
+    const hasLocalCashReport = Object.entries(feedbackMap).some(
+      ([k, v]) =>
+        (k === rec.store.id || k.startsWith(`${rec.store.id}::`)) &&
+        v.type === 'down' &&
+        Boolean(v.reason && (v.reason.includes('不可用信用卡') || v.reason.includes('只收現金')))
+    );
 
     return (
       <CardRecommendationItem
@@ -617,13 +521,11 @@ export default function Home() {
         displayCards={displayCards}
         isNearest={isNearest}
         label={label}
-        currentFeedback={feedbackMap[rec.store.id]}
-        onSetFeedback={(type, reason) => setStoreFeedback(rec.store.id, type, reason, undefined, rec.store.name)}
-        onClearFeedback={() => clearStoreFeedback(rec.store.id)}
+        cashAlert={storeCashAlerts[rec.store.id]}
+        hasLocalCashReport={hasLocalCashReport}
         hasCards={hasCards}
         onPress={() => { setPendingStoreId(rec.store.id); router.push('/location'); }}
         strategyMode={strategyMode}
-        spendAmount={spendAmount}
         promotedCard={promotedCard}
       />
     );

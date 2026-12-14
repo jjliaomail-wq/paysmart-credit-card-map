@@ -19,6 +19,130 @@ export function getAnonymousDeviceId(): string {
   }
 }
 
+export interface CloudFeedbackSummary {
+  targetId: string;
+  upCount: number;
+  downCount: number;
+  totalCount: number;
+  latestCreatedAt: number;
+  reasons: Record<string, number>;
+}
+
+export interface StoreCashAlert {
+  storeId: string;
+  cashOnlyReports: number;
+  totalReports: number;
+  ratioPercent: number;
+  latestCreatedAt: number;
+}
+
+export interface CloudFeedbackAggregation {
+  byTarget: Record<string, CloudFeedbackSummary>;
+  cashAlertsByStore: Record<string, StoreCashAlert>;
+}
+
+export function makePaymentFeedbackKey(storeId: string, cardId: string, paymentMethod: string): string {
+  return `${storeId}::${cardId}::${paymentMethod}`;
+}
+
+export function getMonthKey(ts: number): string {
+  const d = new Date(ts);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function isFeedbackStale(feedbackCreatedAt: number, cardUpdatedAt?: number): boolean {
+  if (!feedbackCreatedAt) return false;
+  if (getMonthKey(feedbackCreatedAt) !== getMonthKey(Date.now())) {
+    return true;
+  }
+  if (cardUpdatedAt && feedbackCreatedAt < cardUpdatedAt) {
+    return true;
+  }
+  return false;
+}
+
+export async function fetchCloudFeedbackStats(): Promise<CloudFeedbackAggregation | null> {
+  try {
+    const supabase = createClient();
+    if (!supabase) return null;
+
+    const { data, error } = await supabase
+      .from('feedback_reports')
+      .select('target_type, target_id, vote_type, reason, created_at')
+      .in('target_type', ['store', 'payment'])
+      .order('created_at', { ascending: false })
+      .limit(500);
+
+    if (error || !data) return null;
+
+    const byTarget: Record<string, CloudFeedbackSummary> = {};
+    const storeCounters: Record<string, { cashOnly: number; total: number; latestAt: number }> = {};
+
+    for (const row of data as Array<{
+      target_type: string;
+      target_id: string;
+      vote_type: 'up' | 'down';
+      reason?: string | null;
+      created_at: string;
+    }>) {
+      const ts = new Date(row.created_at).getTime() || Date.now();
+      const tid = row.target_id;
+      if (!byTarget[tid]) {
+        byTarget[tid] = {
+          targetId: tid,
+          upCount: 0,
+          downCount: 0,
+          totalCount: 0,
+          latestCreatedAt: ts,
+          reasons: {},
+        };
+      }
+      const summary = byTarget[tid];
+      if (ts > summary.latestCreatedAt) summary.latestCreatedAt = ts;
+      if (row.vote_type === 'up') {
+        summary.upCount += 1;
+      } else {
+        summary.downCount += 1;
+        const r = row.reason?.trim() || '其他原因';
+        summary.reasons[r] = (summary.reasons[r] || 0) + 1;
+      }
+      summary.totalCount += 1;
+
+      // 彙整該店家的「不可用信用卡 / 只收現金」比例
+      const storeId = tid.includes('::') ? tid.split('::')[0] : tid;
+      if (!storeCounters[storeId]) {
+        storeCounters[storeId] = { cashOnly: 0, total: 0, latestAt: ts };
+      }
+      storeCounters[storeId].total += 1;
+      if (ts > storeCounters[storeId].latestAt) storeCounters[storeId].latestAt = ts;
+      if (
+        row.vote_type === 'down' &&
+        row.reason &&
+        (row.reason.includes('不可用信用卡') || row.reason.includes('只收現金') || row.reason.includes('現金'))
+      ) {
+        storeCounters[storeId].cashOnly += 1;
+      }
+    }
+
+    const cashAlertsByStore: Record<string, StoreCashAlert> = {};
+    for (const [storeId, c] of Object.entries(storeCounters)) {
+      if (c.cashOnly > 0) {
+        cashAlertsByStore[storeId] = {
+          storeId,
+          cashOnlyReports: c.cashOnly,
+          totalReports: c.total,
+          ratioPercent: Math.round((c.cashOnly / Math.max(1, c.total)) * 100),
+          latestCreatedAt: c.latestAt,
+        };
+      }
+    }
+
+    return { byTarget, cashAlertsByStore };
+  } catch {
+    return null;
+  }
+}
+
 export async function syncFeedbackToSupabase(params: {
   targetType: 'store' | 'card';
   targetId: string;
@@ -76,13 +200,19 @@ interface CloudCardRow {
   excluded_base_store_ids?: string[] | null;
   official_url?: string | null;
   affiliate_url?: string | null;
+  updated_at?: string | null;
+}
+
+export interface CloudCardsResult {
+  cards: CreditCard[];
+  updatedAtMap: Record<string, { updatedAt: number; source: 'cloud' }>;
 }
 
 /**
  * 從 Supabase cards_config 讀取最新信用卡設定，並與本地 mockCards 合併覆蓋。
  * 同一 card_id 以雲端設定為準，雲端新增的卡片會一併加入列表。
  */
-export async function fetchCloudCardsConfig(): Promise<CreditCard[] | null> {
+export async function fetchCloudCardsConfig(): Promise<CloudCardsResult | null> {
   try {
     const supabase = createClient();
     if (!supabase) return null;
@@ -101,8 +231,16 @@ export async function fetchCloudCardsConfig(): Promise<CreditCard[] | null> {
       mergedMap.set(card.id, card);
     }
 
+    const updatedAtMap: Record<string, { updatedAt: number; source: 'cloud' }> = {};
+
     for (const row of data as CloudCardRow[]) {
       const base = mergedMap.get(row.card_id);
+      if (row.updated_at) {
+        const ts = new Date(row.updated_at).getTime();
+        if (!Number.isNaN(ts)) {
+          updatedAtMap[row.card_id] = { updatedAt: ts, source: 'cloud' };
+        }
+      }
       mergedMap.set(row.card_id, {
         id: row.card_id,
         name: row.name || base?.name || '未命名卡片',
@@ -125,7 +263,7 @@ export async function fetchCloudCardsConfig(): Promise<CreditCard[] | null> {
       });
     }
 
-    return Array.from(mergedMap.values());
+    return { cards: Array.from(mergedMap.values()), updatedAtMap };
   } catch {
     return null;
   }

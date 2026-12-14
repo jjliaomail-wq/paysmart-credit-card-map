@@ -11,6 +11,12 @@ import { ArrowLeft, MapPin, Navigation, Info, AlertTriangle, Trash2, CheckCircle
 import Link from "next/link";
 import { CardAvatar } from "@/components/ui/CardAvatar";
 import { AffiliatePromoBanner } from "@/components/features/AffiliatePromoBanner";
+import {
+  PaymentVoteControls,
+  StoreCashAlertBanner,
+  CashFirstRankingCard,
+  isHighCashOnlyRatio,
+} from "@/components/features/PaymentFeedbackWidget";
 
 const QUICK_CATEGORIES = [
   { label: "🏪 超商", keyword: "超商 便利商店", matchCategories: ["超商"], matchKeywords: ["7-eleven", "7-11", "全家", "萊爾富", "ok", "超商"] },
@@ -90,12 +96,16 @@ export default function LocationPage() {
     fetchPromotedCards,
     cloudCards,
     fetchCloudCards,
+    storeCashAlerts,
+    feedbackMap,
+    fetchCloudFeedback,
   } = useCardStore();
 
   useEffect(() => {
     fetchPromotedCards();
     fetchCloudCards();
-  }, [fetchPromotedCards, fetchCloudCards]);
+    fetchCloudFeedback();
+  }, [fetchPromotedCards, fetchCloudCards, fetchCloudFeedback]);
 
   const { isLoaded, loadError } = useJsApiLoader({
     id: "google-map-script",
@@ -535,6 +545,28 @@ export default function LocationPage() {
                 <div className="space-y-3">
                   <h3 className="font-medium text-sm text-muted-foreground">為您推薦最佳支付組合</h3>
 
+                  {/* 社群回報「僅收現金 / 不可刷卡」警示條（所有人可見） */}
+                  {(() => {
+                    const cashAlert = storeCashAlerts[selectedStore.id];
+                    const hasLocalCashReport = Object.entries(feedbackMap).some(
+                      ([k, v]) =>
+                        (k === selectedStore.id || k.startsWith(`${selectedStore.id}::`)) &&
+                        v.type === "down" &&
+                        Boolean(v.reason && (v.reason.includes("不可用信用卡") || v.reason.includes("只收現金")))
+                    );
+                    const cashFirst = isHighCashOnlyRatio(cashAlert, hasLocalCashReport);
+                    return (
+                      <>
+                        <StoreCashAlertBanner
+                          storeId={selectedStore.id}
+                          cashAlert={cashAlert}
+                          hasLocalCashReport={hasLocalCashReport}
+                        />
+                        {cashFirst && <CashFirstRankingCard cashAlert={cashAlert} />}
+                      </>
+                    );
+                  })()}
+
                   {/* 若在「推薦更強神卡」模式下且手頭卡片已是市場最高，正面提示使用者不用多辦卡 */}
                   {strategyMode === 'max_rate' && !promotedCard && bestCards.length > 0 && (
                     <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2.5 text-emerald-800 dark:text-emerald-300 shadow-2xs">
@@ -650,6 +682,18 @@ export default function LocationPage() {
                             )}
                           </div>
                           <p className="text-xs text-muted-foreground mt-1">{description}</p>
+                          <PaymentVoteControls
+                            storeId={selectedStore.id}
+                            storeName={selectedStore.name}
+                            cardId={evaluated.card.id}
+                            cardName={evaluated.card.name}
+                            paymentMethod={paymentMethod}
+                            paymentLabel={
+                              paymentMethod === "all"
+                                ? "任意支付"
+                                : mobilePayments.find((m) => m.id === paymentMethod)?.name || paymentMethod
+                            }
+                          />
                         </div>
                       </div>
                     );
