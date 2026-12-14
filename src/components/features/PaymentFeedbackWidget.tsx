@@ -85,11 +85,42 @@ export function CashFirstRankingCard({
 }
 
 export const PAYMENT_DOWNVOTE_REASONS = [
-  { id: "cash_only", icon: "💵", label: "不可用信用卡 / 只收現金", desc: "現場只收現金或拒收此支付" },
+  { id: "card_unusable", icon: "⛔", label: "此卡 / 支付不可用", desc: "這張卡或支付在此店被拒（將移至排序最後）" },
+  { id: "cash_only", icon: "💵", label: "整店僅收現金 / 不能刷卡", desc: "全店都不收信用卡（將把現金排第 1）" },
   { id: "no_reward", icon: "🚫", label: "沒有回饋", desc: "該筆消費未被計入回饋" },
   { id: "wrong_rate", icon: "📉", label: "回饋比例有誤", desc: "實際趴數或加碼與顯示不同" },
   { id: "system_error", icon: "🛠️", label: "系統 / 方案有誤", desc: "分類、方案或排除規則錯誤" },
 ];
+
+/** 判斷「單一這張卡/支付方式」是否被高比例回報不可用（>= 50% 或本地已回報） */
+export function isPaymentOptionUnusable(params: {
+  storeId: string;
+  cardId: string;
+  paymentMethod: string;
+  cloudStats?: { upCount: number; downCount: number; totalCount: number; reasons: Record<string, number> };
+  localFeedback?: { type: "up" | "down"; reason?: string };
+}): boolean {
+  const { cloudStats, localFeedback } = params;
+  if (cloudStats && cloudStats.totalCount > 0) {
+    const unusableCount = Object.entries(cloudStats.reasons).reduce((sum, [reason, cnt]) => {
+      if (reason.includes("此卡 / 支付不可用") || reason.includes("不可用")) {
+        return sum + cnt;
+      }
+      return sum;
+    }, 0);
+    if (unusableCount > 0 && unusableCount / cloudStats.totalCount >= 0.5) {
+      return true;
+    }
+  }
+  if (
+    localFeedback?.type === "down" &&
+    localFeedback.reason &&
+    localFeedback.reason.includes("此卡 / 支付不可用")
+  ) {
+    return true;
+  }
+  return false;
+}
 
 export function StoreCashAlertBanner({
   storeId,

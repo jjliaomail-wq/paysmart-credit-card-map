@@ -16,7 +16,9 @@ import {
   StoreCashAlertBanner,
   CashFirstRankingCard,
   isHighCashOnlyRatio,
+  isPaymentOptionUnusable,
 } from "@/components/features/PaymentFeedbackWidget";
+import { makePaymentFeedbackKey } from "@/lib/supabase/sync";
 
 const QUICK_CATEGORIES = [
   { label: "🏪 超商", keyword: "超商 便利商店", matchCategories: ["超商"], matchKeywords: ["7-eleven", "7-11", "全家", "萊爾富", "ok", "超商"] },
@@ -98,6 +100,7 @@ export default function LocationPage() {
     fetchCloudCards,
     storeCashAlerts,
     feedbackMap,
+    cloudFeedbackByTarget,
     fetchCloudFeedback,
   } = useCardStore();
 
@@ -628,16 +631,47 @@ export default function LocationPage() {
                     </div>
                   )}
 
-                  {bestCards.map((evaluated, index) => {
+                  {[...bestCards].sort((a, b) => {
+                    const keyA = makePaymentFeedbackKey(selectedStore.id, a.card.id, a.rewardInfo.paymentMethod);
+                    const keyB = makePaymentFeedbackKey(selectedStore.id, b.card.id, b.rewardInfo.paymentMethod);
+                    const badA = isPaymentOptionUnusable({
+                      storeId: selectedStore.id,
+                      cardId: a.card.id,
+                      paymentMethod: a.rewardInfo.paymentMethod,
+                      cloudStats: cloudFeedbackByTarget[keyA],
+                      localFeedback: feedbackMap[keyA],
+                    });
+                    const badB = isPaymentOptionUnusable({
+                      storeId: selectedStore.id,
+                      cardId: b.card.id,
+                      paymentMethod: b.rewardInfo.paymentMethod,
+                      cloudStats: cloudFeedbackByTarget[keyB],
+                      localFeedback: feedbackMap[keyB],
+                    });
+                    return Number(badA) - Number(badB);
+                  }).map((evaluated, index) => {
                     const { planMatched, requiredPlan, totalRate, paymentMethod, description } = evaluated.rewardInfo;
                     const needsPlanSwitch = !planMatched && !!requiredPlan;
+                    const optKey = makePaymentFeedbackKey(selectedStore.id, evaluated.card.id, paymentMethod);
+                    const isUnusable = isPaymentOptionUnusable({
+                      storeId: selectedStore.id,
+                      cardId: evaluated.card.id,
+                      paymentMethod,
+                      cloudStats: cloudFeedbackByTarget[optKey],
+                      localFeedback: feedbackMap[optKey],
+                    });
                     return (
                       <div
-                        key={`${evaluated.card.id}-${index}`}
-                        className={`flex items-start p-4 border rounded-2xl bg-card shadow-sm gap-4 ${needsPlanSwitch ? 'border-amber-300/70' : ''
+                        key={`${evaluated.card.id}-${paymentMethod}-${index}`}
+                        className={`flex items-start p-4 border rounded-2xl shadow-sm gap-4 ${
+                          isUnusable
+                            ? 'bg-rose-500/10 border-rose-400/60 opacity-75 dark:bg-rose-950/30 dark:border-rose-700/60'
+                            : needsPlanSwitch
+                              ? 'bg-card border-amber-300/70'
+                              : 'bg-card'
                           }`}
                       >
-                        <div className="w-16 h-10 rounded-md bg-muted overflow-hidden flex-shrink-0">
+                        <div className={`w-16 h-10 rounded-md bg-muted overflow-hidden flex-shrink-0 ${isUnusable ? 'grayscale' : ''}`}>
                           <CardAvatar
                             bank={evaluated.card.bank}
                             name={evaluated.card.name}
@@ -646,13 +680,21 @@ export default function LocationPage() {
                         </div>
                         <div className="flex-1 min-w-0">
                           <div className="flex justify-between items-start gap-2">
-                            <h4 className="font-bold text-sm leading-tight">{evaluated.card.name}</h4>
-                            <span className={`inline-block px-2 py-0.5 text-xs font-bold rounded-full flex-shrink-0 ${needsPlanSwitch
-                              ? 'bg-amber-100 text-amber-700'
-                              : 'bg-green-100 text-green-700'
-                              }`}>
-                              {totalRate.toFixed(1)}%
-                            </span>
+                            <h4 className={`font-bold text-sm leading-tight ${isUnusable ? 'line-through text-rose-700 dark:text-rose-300' : ''}`}>
+                              {evaluated.card.name}
+                            </h4>
+                            {isUnusable ? (
+                              <span className="inline-block px-2 py-0.5 text-xs font-bold rounded-full flex-shrink-0 bg-rose-600 text-white">
+                                ⛔ 不可用（已移至最後）
+                              </span>
+                            ) : (
+                              <span className={`inline-block px-2 py-0.5 text-xs font-bold rounded-full flex-shrink-0 ${needsPlanSwitch
+                                ? 'bg-amber-100 text-amber-700'
+                                : 'bg-green-100 text-green-700'
+                                }`}>
+                                {totalRate.toFixed(1)}%
+                              </span>
+                            )}
                           </div>
                           <div className="flex flex-wrap items-center gap-1.5 mt-1">
                             {strategyMode === 'max_rate' && needsPlanSwitch ? (

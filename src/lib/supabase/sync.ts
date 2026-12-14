@@ -108,7 +108,7 @@ export async function fetchCloudFeedbackStats(): Promise<CloudFeedbackAggregatio
       }
       summary.totalCount += 1;
 
-      // 彙整該店家的「不可用信用卡 / 只收現金」比例
+      // 彙整該店家的「整家店僅收現金 / 都不能刷卡」比例
       const storeId = tid.includes('::') ? tid.split('::')[0] : tid;
       if (!storeCounters[storeId]) {
         storeCounters[storeId] = { cashOnly: 0, total: 0, latestAt: ts };
@@ -118,7 +118,7 @@ export async function fetchCloudFeedbackStats(): Promise<CloudFeedbackAggregatio
       if (
         row.vote_type === 'down' &&
         row.reason &&
-        (row.reason.includes('不可用信用卡') || row.reason.includes('只收現金') || row.reason.includes('現金'))
+        (row.reason.includes('僅收現金') || row.reason.includes('只收現金') || row.reason.includes('不可用信用卡'))
       ) {
         storeCounters[storeId].cashOnly += 1;
       }

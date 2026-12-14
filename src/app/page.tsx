@@ -16,8 +16,9 @@ import {
   StoreCashAlertBanner,
   CashFirstRankingCard,
   isHighCashOnlyRatio,
+  isPaymentOptionUnusable,
 } from "@/components/features/PaymentFeedbackWidget";
-import { StoreCashAlert } from "@/lib/supabase/sync";
+import { StoreCashAlert, makePaymentFeedbackKey } from "@/lib/supabase/sync";
 
 function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
   const R = 6371; // km
@@ -78,8 +79,29 @@ function CardRecommendationItem({
     el.scrollTo({ left: cardWidth * idx, behavior: 'smooth' });
   };
 
+  const { feedbackMap, cloudFeedbackByTarget } = useCardStore();
+
+  // 將被高比例回報「此卡 / 支付不可用」的選項自動排到最後面
+  const sortedDisplayCards = useMemo(() => {
+    const usable: EvaluatedReward[] = [];
+    const unusable: EvaluatedReward[] = [];
+    for (const item of displayCards) {
+      const key = makePaymentFeedbackKey(rec.store.id, item.card.id, item.rewardInfo.paymentMethod);
+      const isBad = isPaymentOptionUnusable({
+        storeId: rec.store.id,
+        cardId: item.card.id,
+        paymentMethod: item.rewardInfo.paymentMethod,
+        cloudStats: cloudFeedbackByTarget[key],
+        localFeedback: feedbackMap[key],
+      });
+      if (isBad) unusable.push(item);
+      else usable.push(item);
+    }
+    return [...usable, ...unusable];
+  }, [displayCards, rec.store.id, cloudFeedbackByTarget, feedbackMap]);
+
   const cashFirst = isHighCashOnlyRatio(cashAlert, hasLocalCashReport);
-  const topCard = displayCards[0];
+  const topCard = sortedDisplayCards[0];
   const topBadgeText = cashFirst
     ? '💵 建議現金支付'
     : strategyMode === 'amount' && topCard
@@ -181,47 +203,73 @@ function CardRecommendationItem({
               </div>
             )}
 
-            {displayCards.map((card, cardIdx) => {
+            {sortedDisplayCards.map((card, cardIdx) => {
               const { planMatched, requiredPlan, totalRate, paymentMethod, isUncapped, estimatedReward, dateHint } = card.rewardInfo;
               const needsPlanSwitch = !planMatched && !!requiredPlan;
               const paymentLabel = mobilePayments.find(m => m.id === paymentMethod)?.name || '實體卡';
               const rankNumber = cashFirst ? cardIdx + 2 : cardIdx + 1;
+              const optKey = makePaymentFeedbackKey(rec.store.id, card.card.id, paymentMethod);
+              const isUnusable = isPaymentOptionUnusable({
+                storeId: rec.store.id,
+                cardId: card.card.id,
+                paymentMethod,
+                cloudStats: cloudFeedbackByTarget[optKey],
+                localFeedback: feedbackMap[optKey],
+              });
               return (
                 <div
                   key={`${card.card.id}-${paymentMethod}-${cardIdx}`}
-                  className={`flex-shrink-0 snap-start flex flex-col justify-between rounded-lg px-2.5 py-2 border min-w-[240px] max-w-[290px] ${needsPlanSwitch
-                    ? 'bg-amber-50/60 border-amber-300/60 dark:bg-amber-950/30 dark:border-amber-700/40'
-                    : 'bg-muted/40 border-border/40'
+                  className={`flex-shrink-0 snap-start flex flex-col justify-between rounded-lg px-2.5 py-2 border min-w-[240px] max-w-[290px] ${
+                    isUnusable
+                      ? 'bg-rose-500/10 border-rose-400/60 opacity-75 dark:bg-rose-950/30 dark:border-rose-700/60'
+                      : needsPlanSwitch
+                        ? 'bg-amber-50/60 border-amber-300/60 dark:bg-amber-950/30 dark:border-amber-700/40'
+                        : 'bg-muted/40 border-border/40'
                     }`}
                 >
                   <div className="flex items-center gap-2.5">
                     {/* Rank badge */}
-                    <div className={`flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold ${rankNumber === 1 ? 'bg-yellow-400 text-yellow-900' :
-                      rankNumber === 2 ? 'bg-zinc-300 text-zinc-700' :
-                        'bg-amber-600/80 text-white'
+                    <div className={`flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold ${
+                      isUnusable
+                        ? 'bg-rose-600 text-white'
+                        : rankNumber === 1
+                          ? 'bg-yellow-400 text-yellow-900'
+                          : rankNumber === 2
+                            ? 'bg-zinc-300 text-zinc-700'
+                            : 'bg-amber-600/80 text-white'
                       }`}>
-                      {rankNumber}
+                      {isUnusable ? '✕' : rankNumber}
                     </div>
                     {/* Card image */}
-                    <div className="w-11 h-7 rounded-md bg-muted overflow-hidden flex-shrink-0 border border-border/60">
+                    <div className={`w-11 h-7 rounded-md bg-muted overflow-hidden flex-shrink-0 border border-border/60 ${isUnusable ? 'grayscale' : ''}`}>
                       <CardAvatar bank={card.card.bank} name={card.card.name} imageUrl={card.card.imageUrl} />
                     </div>
                     {/* Info */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-1 mb-0.5">
-                        <span className="text-[11px] font-bold text-foreground truncate">{card.card.name}</span>
+                        <span className={`text-[11px] font-bold truncate ${isUnusable ? 'line-through text-rose-700 dark:text-rose-300' : 'text-foreground'}`}>
+                          {card.card.name}
+                        </span>
                         <div className="flex items-center gap-1 flex-shrink-0">
-                          {isUncapped && (
-                            <span className="text-[9px] px-1 py-0.2 bg-blue-100 text-blue-700 rounded font-semibold" title="無上限回饋">
-                              無上限
+                          {isUnusable ? (
+                            <span className="text-[9px] px-1.5 py-0.5 bg-rose-600 text-white rounded-full font-bold">
+                              ⛔ 不可用
                             </span>
+                          ) : (
+                            <>
+                              {isUncapped && (
+                                <span className="text-[9px] px-1 py-0.2 bg-blue-100 text-blue-700 rounded font-semibold" title="無上限回饋">
+                                  無上限
+                                </span>
+                              )}
+                              <span className={`text-[10px] font-bold px-1.5 rounded-full ${needsPlanSwitch
+                                ? 'text-amber-700 bg-amber-100'
+                                : 'text-green-700 bg-green-100'
+                                }`}>
+                                {strategyMode === 'amount' ? `$${estimatedReward} (${totalRate.toFixed(1)}%)` : `${totalRate.toFixed(1)}%`}
+                              </span>
+                            </>
                           )}
-                          <span className={`text-[10px] font-bold px-1.5 rounded-full ${needsPlanSwitch
-                            ? 'text-amber-700 bg-amber-100'
-                            : 'text-green-700 bg-green-100'
-                            }`}>
-                            {strategyMode === 'amount' ? `$${estimatedReward} (${totalRate.toFixed(1)}%)` : `${totalRate.toFixed(1)}%`}
-                          </span>
                         </div>
                       </div>
                       <div className="flex items-center gap-1 flex-wrap">
