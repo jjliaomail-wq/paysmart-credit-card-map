@@ -25,6 +25,7 @@ export interface CloudFeedbackSummary {
   downCount: number;
   totalCount: number;
   latestCreatedAt: number;
+  upReasons: Record<string, number>;
   reasons: Record<string, number>;
 }
 
@@ -94,6 +95,7 @@ export async function fetchCloudFeedbackStats(): Promise<CloudFeedbackAggregatio
           downCount: 0,
           totalCount: 0,
           latestCreatedAt: ts,
+          upReasons: {},
           reasons: {},
         };
       }
@@ -101,6 +103,10 @@ export async function fetchCloudFeedbackStats(): Promise<CloudFeedbackAggregatio
       if (ts > summary.latestCreatedAt) summary.latestCreatedAt = ts;
       if (row.vote_type === 'up') {
         summary.upCount += 1;
+        if (row.reason?.trim()) {
+          const ur = row.reason.trim();
+          summary.upReasons[ur] = (summary.upReasons[ur] || 0) + 1;
+        }
       } else {
         summary.downCount += 1;
         const r = row.reason?.trim() || '其他原因';

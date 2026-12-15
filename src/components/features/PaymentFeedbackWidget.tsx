@@ -221,6 +221,12 @@ export function CashFirstRankingCard({
   );
 }
 
+export const PAYMENT_UPVOTE_REASONS = [
+  { id: "card_usable", icon: "✅", label: "實測可刷卡 / 此支付可用", desc: "現場順利刷過，平衡不可用回報" },
+  { id: "reward_accurate", icon: "🎯", label: "回饋準確 / 有入帳", desc: "實際回饋趴數與顯示相符" },
+  { id: "plan_verified", icon: "⚡", label: "方案條件符合", desc: "切換方案後確實享高回饋" },
+];
+
 export const PAYMENT_DOWNVOTE_REASONS = [
   { id: "card_unusable", icon: "⛔", label: "此卡 / 支付不可用", desc: "這張卡或支付在此店被拒（將移至排序最後）" },
   { id: "cash_only", icon: "💵", label: "整店僅收現金 / 不能刷卡", desc: "全店都不收信用卡（將把現金排第 1）" },
@@ -321,7 +327,7 @@ export function PaymentVoteControls({
     showFeedbackUI,
   } = useCardStore();
 
-  const [showReasons, setShowReasons] = useState(false);
+  const [openPanel, setOpenPanel] = useState<"up" | "down" | null>(null);
   const [currentMonthKey] = useState(() => getMonthKey(Date.now()));
 
   if (!showFeedbackUI) return null;
@@ -347,7 +353,17 @@ export function PaymentVoteControls({
   const upPct = totalVotes > 0 ? Math.round((upCount / totalVotes) * 100) : 0;
   const downPct = totalVotes > 0 ? Math.round((downCount / totalVotes) * 100) : 0;
 
-  // 找出最高票的反讚原因與比例
+  // 找出最高票的讚原因與反讚原因與比例
+  const upReasonsMap: Record<string, number> = { ...(cloudStats?.upReasons || {}) };
+  if (cloudTotal === 0 && myFeedback?.type === "up" && myFeedback.reason) {
+    upReasonsMap[myFeedback.reason] = 1;
+  }
+  const topUpReasonEntry = Object.entries(upReasonsMap).sort((a, b) => b[1] - a[1])[0];
+  const topUpReasonPct =
+    topUpReasonEntry && upCount > 0
+      ? Math.round((topUpReasonEntry[1] / Math.max(1, upCount)) * 100)
+      : 0;
+
   const reasonsMap: Record<string, number> = { ...(cloudStats?.reasons || {}) };
   if (cloudTotal === 0 && myFeedback?.type === "down" && myFeedback.reason) {
     reasonsMap[myFeedback.reason] = 1;
@@ -384,29 +400,22 @@ export function PaymentVoteControls({
         <div className="flex items-center gap-1">
           <button
             type="button"
-            onClick={() => {
-              if (myFeedback?.type === "up") {
-                clearStoreFeedback(targetKey);
-              } else {
-                setStoreFeedback(targetKey, "up", undefined, undefined, targetDisplayName);
-                setShowReasons(false);
-              }
-            }}
+            onClick={() => setOpenPanel((prev) => (prev === "up" ? null : "up"))}
             className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium flex items-center gap-0.5 transition-all hover:bg-muted ${
-              myFeedback?.type === "up"
+              myFeedback?.type === "up" || openPanel === "up"
                 ? "text-emerald-700 bg-emerald-500/15 ring-1 ring-emerald-500/40 font-bold"
                 : "text-muted-foreground bg-background/60 border border-border/60"
             }`}
-            title="此支付方式回饋準確（讚）"
+            title="此支付方式實測可用 / 回饋準確（讚）"
           >
             <ThumbsUp className={compact ? "w-3 h-3" : "w-3.5 h-3.5"} />
             <span>讚</span>
           </button>
           <button
             type="button"
-            onClick={() => setShowReasons((prev) => !prev)}
+            onClick={() => setOpenPanel((prev) => (prev === "down" ? null : "down"))}
             className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium flex items-center gap-0.5 transition-all hover:bg-muted ${
-              myFeedback?.type === "down" || showReasons
+              myFeedback?.type === "down" || openPanel === "down"
                 ? "text-destructive bg-destructive/15 ring-1 ring-destructive/40 font-bold"
                 : "text-muted-foreground bg-background/60 border border-border/60"
             }`}
@@ -417,6 +426,22 @@ export function PaymentVoteControls({
           </button>
         </div>
       </div>
+
+      {/* 讚原因與票數比例（若舊評價則淡化） */}
+      {topUpReasonEntry && (
+        <div
+          className={`text-[10px] px-2 py-1 rounded-md border flex items-center gap-1 transition-opacity ${
+            stale
+              ? "opacity-45 bg-muted/40 border-border text-muted-foreground"
+              : "bg-emerald-500/10 border-emerald-500/25 text-emerald-700 dark:text-emerald-300 font-medium"
+          }`}
+        >
+          <ThumbsUp className="w-3 h-3 flex-shrink-0" />
+          <span className="truncate">
+            {topUpReasonEntry[0]} {topUpReasonPct}% ({topUpReasonEntry[1]}/{upCount}票)
+          </span>
+        </div>
+      )}
 
       {/* 反讚原因與票數比例（若舊評價則淡化） */}
       {topReasonEntry && (
@@ -450,8 +475,61 @@ export function PaymentVoteControls({
         </div>
       )}
 
+      {/* 按讚原因選擇器（平衡反讚） */}
+      {openPanel === "up" && (
+        <div className="p-2 rounded-lg bg-emerald-500/5 border border-emerald-500/25 space-y-1.5 animate-in fade-in zoom-in-95 duration-150">
+          <div className="flex items-center justify-between">
+            <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300">選擇實測可用原因：</span>
+            <div className="flex items-center gap-1.5">
+              {myFeedback && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearStoreFeedback(targetKey);
+                    setOpenPanel(null);
+                  }}
+                  className="text-[10px] text-muted-foreground underline hover:text-foreground"
+                >
+                  清除
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setOpenPanel(null)}
+                className="text-[10px] text-muted-foreground hover:text-foreground"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-1">
+            {PAYMENT_UPVOTE_REASONS.map((r) => {
+              const selected = myFeedback?.type === "up" && myFeedback?.reason === r.label;
+              return (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => {
+                    setStoreFeedback(targetKey, "up", r.label, undefined, targetDisplayName);
+                    setOpenPanel(null);
+                  }}
+                  className={`text-left px-2 py-1.5 rounded-md border text-[10px] transition-all flex items-center gap-1.5 ${
+                    selected
+                      ? "bg-emerald-500/15 border-emerald-500 text-emerald-800 dark:text-emerald-200 font-bold"
+                      : "bg-background hover:bg-muted border-border text-foreground"
+                  }`}
+                >
+                  <span>{r.icon}</span>
+                  <span className="font-semibold truncate">{r.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* 倒讚原因選擇器 */}
-      {showReasons && (
+      {openPanel === "down" && (
         <div className="p-2 rounded-lg bg-destructive/5 border border-destructive/20 space-y-1.5 animate-in fade-in zoom-in-95 duration-150">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-bold text-destructive">選擇此支付問題：</span>
@@ -461,7 +539,7 @@ export function PaymentVoteControls({
                   type="button"
                   onClick={() => {
                     clearStoreFeedback(targetKey);
-                    setShowReasons(false);
+                    setOpenPanel(null);
                   }}
                   className="text-[10px] text-muted-foreground underline hover:text-foreground"
                 >
@@ -470,7 +548,7 @@ export function PaymentVoteControls({
               )}
               <button
                 type="button"
-                onClick={() => setShowReasons(false)}
+                onClick={() => setOpenPanel(null)}
                 className="text-[10px] text-muted-foreground hover:text-foreground"
               >
                 ✕
@@ -486,7 +564,7 @@ export function PaymentVoteControls({
                   type="button"
                   onClick={() => {
                     setStoreFeedback(targetKey, "down", r.label, undefined, targetDisplayName);
-                    setShowReasons(false);
+                    setOpenPanel(null);
                   }}
                   className={`text-left px-2 py-1.5 rounded-md border text-[10px] transition-all flex items-center gap-1.5 ${
                     selected
