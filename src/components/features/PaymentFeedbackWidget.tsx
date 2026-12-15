@@ -240,7 +240,7 @@ export function PaymentVoteControls({
           )}
         </div>
 
-        {/* 讚 / 倒讚按鈕 */}
+        {/* 讚 / 倒讚回報按鈕 */}
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -252,26 +252,28 @@ export function PaymentVoteControls({
                 setShowReasons(false);
               }
             }}
-            className={`p-1 rounded-full transition-all hover:bg-muted ${
+            className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium flex items-center gap-0.5 transition-all hover:bg-muted ${
               myFeedback?.type === "up"
-                ? "text-emerald-600 bg-emerald-500/15 ring-1 ring-emerald-500/40"
-                : "text-muted-foreground"
+                ? "text-emerald-700 bg-emerald-500/15 ring-1 ring-emerald-500/40 font-bold"
+                : "text-muted-foreground bg-background/60 border border-border/60"
             }`}
             title="此支付方式回饋準確（讚）"
           >
             <ThumbsUp className={compact ? "w-3 h-3" : "w-3.5 h-3.5"} />
+            <span>讚</span>
           </button>
           <button
             type="button"
             onClick={() => setShowReasons((prev) => !prev)}
-            className={`p-1 rounded-full transition-all hover:bg-muted ${
+            className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium flex items-center gap-0.5 transition-all hover:bg-muted ${
               myFeedback?.type === "down" || showReasons
-                ? "text-destructive bg-destructive/15 ring-1 ring-destructive/40"
-                : "text-muted-foreground"
+                ? "text-destructive bg-destructive/15 ring-1 ring-destructive/40 font-bold"
+                : "text-muted-foreground bg-background/60 border border-border/60"
             }`}
-            title="此支付方式有誤或不能刷（倒讚）"
+            title="此支付方式有誤或不能刷（倒讚回報）"
           >
             <ThumbsDown className={compact ? "w-3 h-3" : "w-3.5 h-3.5"} />
+            <span>回報</span>
           </button>
         </div>
       </div>
