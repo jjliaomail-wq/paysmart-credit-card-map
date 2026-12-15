@@ -34,7 +34,9 @@ export default function ProfilePage() {
     googleMapsQuotaExceeded,
     setGoogleMapsQuotaExceeded,
     ownedCardIds,
-    ownedPaymentMethods
+    ownedPaymentMethods,
+    showFeedbackUI,
+    setShowFeedbackUI,
   } = useCardStore();
 
   const [inputGeminiKey, setInputGeminiKey] = useState(geminiApiKey || "");
@@ -220,6 +222,27 @@ export default function ProfilePage() {
           })}
         </div>
 
+      </div>
+
+      {/* 1.5 評價與回報顯示設定 */}
+      <div className="bg-card border border-border rounded-2xl p-5 shadow-sm mb-6">
+        <label className="flex items-start justify-between gap-4 cursor-pointer">
+          <div>
+            <h2 className="font-bold text-base text-foreground">顯示店家與支付評價 / 回報</h2>
+            <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+              勾選後，會在店名後方顯示「店家評價」星等，並在每張推薦卡片顯示讚 / 回報與社群票數比例；取消勾選可隱藏評價介面。
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            checked={showFeedbackUI}
+            onChange={(e) => {
+              setShowFeedbackUI(e.target.checked);
+              triggerSavedNotice(e.target.checked ? "已顯示評價與回報功能" : "已隱藏評價與回報功能");
+            }}
+            className="w-5 h-5 mt-1 accent-primary rounded cursor-pointer flex-shrink-0"
+          />
+        </label>
       </div>
 
       {/* 2. Gemini API 金鑰設定 */}

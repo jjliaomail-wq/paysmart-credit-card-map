@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ThumbsUp, ThumbsDown, AlertCircle, Banknote, Sparkles, Clock } from "lucide-react";
+import { ThumbsUp, ThumbsDown, AlertCircle, Banknote, Sparkles, Clock, Star } from "lucide-react";
 import { useCardStore } from "@/store/useCardStore";
 import {
   makePaymentFeedbackKey,
@@ -9,6 +9,143 @@ import {
   getMonthKey,
   StoreCashAlert,
 } from "@/lib/supabase/sync";
+
+export const STORE_REVIEW_TAGS = [
+  "收銀友善好刷",
+  "只收現金",
+  "部分行動支付不收",
+  "網路訊號較弱",
+  "資訊需更新",
+];
+
+/** 店家本身評價（放在店名後面，不使用「讚」，改用星等與簡短評語標籤） */
+export function StoreRatingBadge({
+  storeId,
+  storeName,
+}: {
+  storeId: string;
+  storeName: string;
+}) {
+  const { feedbackMap, setStoreFeedback, clearStoreFeedback, showFeedbackUI } = useCardStore();
+  const [open, setOpen] = useState(false);
+
+  if (!showFeedbackUI) return null;
+
+  const storeKey = `store_review::${storeId}`;
+  const myReview = feedbackMap[storeKey];
+  const currentStars = myReview?.detail ? Number(myReview.detail) || 0 : 0;
+
+  return (
+    <div className="inline-flex flex-col items-start" onClick={(e) => e.stopPropagation()}>
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border transition-colors ${
+          myReview
+            ? "bg-amber-500/15 border-amber-400/60 text-amber-800 dark:text-amber-200"
+            : "bg-muted/70 border-border text-muted-foreground hover:text-foreground"
+        }`}
+        title="評價此店家結帳體驗"
+      >
+        <Star className={`w-3 h-3 ${currentStars > 0 ? "fill-amber-400 text-amber-500" : ""}`} />
+        {currentStars > 0 ? (
+          <span>
+            {currentStars}.0{myReview?.reason ? ` · ${myReview.reason}` : ""}
+          </span>
+        ) : (
+          <span>店家評價</span>
+        )}
+      </button>
+
+      {open && (
+        <div className="mt-1.5 p-2.5 rounded-xl bg-card border border-border shadow-md w-60 space-y-2 z-20">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-foreground">評價「{storeName}」</span>
+            <div className="flex items-center gap-2">
+              {myReview && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearStoreFeedback(storeKey);
+                    setOpen(false);
+                  }}
+                  className="text-[10px] text-muted-foreground underline hover:text-foreground"
+                >
+                  清除
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                className="text-[10px] text-muted-foreground hover:text-foreground"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1">
+            {[1, 2, 3, 4, 5].map((star) => (
+              <button
+                key={star}
+                type="button"
+                onClick={() => {
+                  setStoreFeedback(
+                    storeKey,
+                    star >= 3 ? "up" : "down",
+                    myReview?.reason,
+                    String(star),
+                    storeName
+                  );
+                }}
+                className="p-0.5 hover:scale-110 transition-transform"
+                aria-label={`${star} 顆星`}
+              >
+                <Star
+                  className={`w-5 h-5 ${
+                    star <= currentStars
+                      ? "fill-amber-400 text-amber-500"
+                      : "text-muted-foreground/40"
+                  }`}
+                />
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap gap-1">
+            {STORE_REVIEW_TAGS.map((tag) => {
+              const selected = myReview?.reason === tag;
+              return (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => {
+                    const stars = currentStars || (tag === "收銀友善好刷" ? 5 : 2);
+                    setStoreFeedback(
+                      storeKey,
+                      tag === "收銀友善好刷" ? "up" : "down",
+                      tag,
+                      String(stars),
+                      storeName
+                    );
+                    setOpen(false);
+                  }}
+                  className={`px-2 py-0.5 rounded-full text-[10px] border transition-colors ${
+                    selected
+                      ? "bg-primary text-primary-foreground border-primary font-bold"
+                      : "bg-muted/50 border-border text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {tag}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** 高比例不可刷卡門檻（>= 50% 或本地已回報） */
 export function isHighCashOnlyRatio(cashAlert?: StoreCashAlert, hasLocalCashReport?: boolean): boolean {
@@ -181,10 +318,13 @@ export function PaymentVoteControls({
     clearStoreFeedback,
     cloudFeedbackByTarget,
     cardUpdatedAtMap,
+    showFeedbackUI,
   } = useCardStore();
 
   const [showReasons, setShowReasons] = useState(false);
   const [currentMonthKey] = useState(() => getMonthKey(Date.now()));
+
+  if (!showFeedbackUI) return null;
 
   const targetKey = makePaymentFeedbackKey(storeId, cardId, paymentMethod);
   const myFeedback = feedbackMap[targetKey];

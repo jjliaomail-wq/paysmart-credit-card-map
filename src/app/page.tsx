@@ -15,10 +15,12 @@ import {
   PaymentVoteControls,
   StoreCashAlertBanner,
   CashFirstRankingCard,
+  StoreRatingBadge,
   isHighCashOnlyRatio,
   isPaymentOptionUnusable,
 } from "@/components/features/PaymentFeedbackWidget";
 import { StoreCashAlert, makePaymentFeedbackKey } from "@/lib/supabase/sync";
+import { getPaymentAppLink } from "@/lib/paymentAppLinks";
 
 function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
   const R = 6371; // km
@@ -123,7 +125,10 @@ function CardRecommendationItem({
               {rec.distance < 1 ? `${(rec.distance * 1000).toFixed(0)}m` : `${rec.distance.toFixed(1)}km`}
             </span>
           </div>
-          <h3 className="font-bold text-lg leading-tight">{rec.store.name}</h3>
+          <div className="flex items-center gap-2 flex-wrap">
+            <h3 className="font-bold text-lg leading-tight">{rec.store.name}</h3>
+            <StoreRatingBadge storeId={rec.store.id} storeName={rec.store.name} />
+          </div>
         </div>
         {rec.store.floor && (
           <span className="text-xs bg-muted px-2 py-1 rounded-md flex items-center gap-1">
@@ -322,6 +327,20 @@ function CardRecommendationItem({
                         <span className="text-[9px] text-muted-foreground truncate">
                           {paymentLabel}
                         </span>
+                        {!isUnusable && (() => {
+                          const appLink = getPaymentAppLink(paymentMethod);
+                          if (!appLink) return null;
+                          return (
+                            <a
+                              href={appLink.url}
+                              onClick={(e) => e.stopPropagation()}
+                              className="text-[9px] font-bold text-primary bg-primary/10 hover:bg-primary/20 px-1.5 py-0.5 rounded-full whitespace-nowrap"
+                              title={appLink.hint || appLink.label}
+                            >
+                              📱 {appLink.label}
+                            </a>
+                          );
+                        })()}
                       </div>
                     </div>
                   </div>

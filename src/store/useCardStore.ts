@@ -59,6 +59,7 @@ interface CardStore {
   pendingStoreId: string | null;
   strategyMode: 'amount' | 'uncapped' | 'max_rate';
   spendAmount: number;
+  showFeedbackUI: boolean; // 是否顯示店家與支付評價/回報介面
 
   // 聯盟行銷與推廣卡片 (Supabase 雲端動態同步)
   cloudCards: CreditCard[];
@@ -102,6 +103,7 @@ interface CardStore {
   setPendingStoreId: (id: string | null) => void;
   setStrategyMode: (mode: 'amount' | 'uncapped' | 'max_rate') => void;
   setSpendAmount: (amount: number) => void;
+  setShowFeedbackUI: (visible: boolean) => void;
 
   // Customization actions
   updateCardDetails: (cardId: string, updates: Partial<CustomCard>) => void;
@@ -135,6 +137,7 @@ export const useCardStore = create<CardStore>()(
       pendingStoreId: null,
       strategyMode: 'amount',
       spendAmount: 500,
+      showFeedbackUI: true,
 
       feedbackMap: {},
       cardFeedbackMap: {},
@@ -348,6 +351,7 @@ export const useCardStore = create<CardStore>()(
 
       setStrategyMode: (mode) => set((state) => ({ strategyMode: mode, usageCount: (state.usageCount || 0) + 1 })),
       setSpendAmount: (amount) => set((state) => ({ spendAmount: amount, usageCount: (state.usageCount || 0) + 1 })),
+      setShowFeedbackUI: (visible) => set({ showFeedbackUI: visible }),
       setGeminiApiKey: (key) => set({ geminiApiKey: key, geminiQuotaExceeded: false }),
       setGoogleMapsApiKey: (key) => set({ googleMapsApiKey: key, googleMapsQuotaExceeded: false }),
       setUserNationality: (nationality) => set({ userNationality: nationality }),

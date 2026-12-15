@@ -15,10 +15,12 @@ import {
   PaymentVoteControls,
   StoreCashAlertBanner,
   CashFirstRankingCard,
+  StoreRatingBadge,
   isHighCashOnlyRatio,
   isPaymentOptionUnusable,
 } from "@/components/features/PaymentFeedbackWidget";
 import { makePaymentFeedbackKey } from "@/lib/supabase/sync";
+import { getPaymentAppLink } from "@/lib/paymentAppLinks";
 
 const QUICK_CATEGORIES = [
   { label: "🏪 超商", keyword: "超商 便利商店", matchCategories: ["超商"], matchKeywords: ["7-eleven", "7-11", "全家", "萊爾富", "ok", "超商"] },
@@ -526,7 +528,10 @@ export default function LocationPage() {
                   style={{ background: getCategoryColor(selectedStore.category) }}
                 />
                 <div className="flex-1 min-w-0">
-                  <h2 className="text-xl font-bold truncate">{selectedStore.name}</h2>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h2 className="text-xl font-bold truncate">{selectedStore.name}</h2>
+                    <StoreRatingBadge storeId={selectedStore.id} storeName={selectedStore.name} />
+                  </div>
                   <p className="text-sm text-muted-foreground">{selectedStore.category}</p>
                 </div>
                 {exploredIdSet.has(selectedStore.id) && (
@@ -750,6 +755,19 @@ export default function LocationPage() {
                                   : mobilePayments.find(m => m.id === paymentMethod)?.name || paymentMethod}
                               </span>
                             )}
+                            {!isUnusable && (() => {
+                              const appLink = getPaymentAppLink(paymentMethod);
+                              if (!appLink) return null;
+                              return (
+                                <a
+                                  href={appLink.url}
+                                  className="inline-flex items-center gap-0.5 px-2 py-0.5 bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-bold rounded-full"
+                                  title={appLink.hint || appLink.label}
+                                >
+                                  📱 {appLink.label}
+                                </a>
+                              );
+                            })()}
                           </div>
                           <p className="text-xs text-muted-foreground mt-1">{description}</p>
                           <PaymentVoteControls
