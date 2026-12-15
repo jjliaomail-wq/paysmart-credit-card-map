@@ -1,4 +1,6 @@
-# 💳 PaySmart - 信用卡最佳回饋與多權益決策系統
+# 💳 PaySmart v1.0 - 信用卡最佳回饋與多權益決策系統
+
+> 🚀 **線上體驗（支援手機 PWA 加入主畫面）**：[https://paysmart-credit-card-map.vercel.app/](https://paysmart-credit-card-map.vercel.app/)
 
 PaySmart 是一個基於 **Next.js 16 (Turbopack)** 與 **React 19** 打造的智慧支付決策 Web 應用。
 專門解決現代人手握多張信用卡、多種行動支付工具，卻在結帳當下不知道「刷哪張卡、用哪種支付、切換哪種權益方案最划算」的痛點。
@@ -64,11 +66,21 @@ PaySmart 是一個基於 **Next.js 16 (Turbopack)** 與 **React 19** 打造的�
 * 內建 **26 家台灣主要發卡銀行**與 **27 張熱門信用卡**，支援關鍵字即時搜尋與左側單手快速選取。
 * 內建 **14 種常用行動支付**（含悠遊付、icash Pay、全支付、LINE Pay、街口、Pi 拍錢包等），並支援使用者自由新增與刪除自訂行動支付。
 
-### 7. 🌐 在地化與多國語系 (Store Localization)
+### 7. 👍👎 社群共創評價、現金警示與跨月淡化
+* **店名後方「⭐ 店家評價」**：針對店家結帳友善度、訊號等給予 1–5 星與簡短標籤（可在「我的」頁面自由勾選顯示或隱藏）。
+* **針對每張推薦支付卡獨立評價**：支援「👍 讚（實測可刷 / 回饋準確）」與「👎 回報（此卡不可用 / 整店僅收現金 / 沒有回饋等）」並顯示社群票數比例，彼此平衡。
+* **自動防雷排序**：高比例回報「此卡不可用」自動移至排序最後並變色警示；高比例回報「整店僅收現金」則將 **💵 現金支付** 自動排第 1 順位。
+* **跨月 / AI 更新淡化**：當評價早於當月或 AI 更新時間，舊評價自動淡化並提示重新評價。
+
+### 8. 📱 行動支付 App 快速喚起與 Supabase 雲端同步
+* 推薦的行動支付卡片附帶 **「開啟 XXX App」** 快捷連結（支援 LINE Pay、街口、全支付、悠遊付、台灣Pay、Google 錢包等）。
+* 整合 **Supabase**（[`supabase/schema.sql`](supabase/schema.sql)）：支援全民評價匯總、雲端信用卡回饋熱更新 (`cards_config`) 與匿名使用統計 (`usage_events`)。
+
+### 9. 🌐 在地化與多國語系 (Store Localization)
 * 內建繁體中文、日語 (🇯🇵)、韓語 (🇰🇷)、英語 (🇺🇸) 店家名稱在地化轉換與分類支援。
 
-### 8. 👤 個人中心與 API Key / 配額檢測 (`/profile`)
-* 支援使用者儲存自有 Gemini API Key 與 Google Maps API Key 於本機（`localStorage`），輸入框旁附有白話用途說明。
+### 10. 👤 個人中心與 API Key / 配額檢測 (`/profile`)
+* 支援使用者儲存自有 Gemini API Key 與 Google Maps API Key 於本機（`localStorage`），輸入框旁附有白話用途說明與評價顯示開關。
 * 具備連線測試按鈕、口語化錯誤提示與 **429 配額超限 (Quota Exceeded)** 自動偵測。
 
 ---
@@ -164,7 +176,9 @@ src/
 │   └── page.tsx                     # 探索首頁（GPS 距離排序、雙策略模式、即時卡片推薦）
 ├── components/
 │   ├── features/
-│   │   └── CardPlanComparison.tsx   # 核心組件：方案比較表、Level 1/2 切換、一鍵選用方案
+│   │   ├── AffiliatePromoBanner.tsx   # 推廣神卡橫幅元件
+│   │   ├── CardPlanComparison.tsx     # 核心組件：方案比較表、Level 1/2 切換、一鍵選用方案
+│   │   └── PaymentFeedbackWidget.tsx  # 店家星等評價、支付讚/回報與現金優先警示元件
 │   ├── layout/
 │   │   ├── BottomNav.tsx            # 行動端底部導覽列（探索、附近、錢包、我的）
 │   │   └── MobileHeader.tsx         # 頂部導航標頭
@@ -172,9 +186,14 @@ src/
 │       ├── button.tsx               # 按鈕共用組件
 │       └── CardAvatar.tsx           # 卡片頭像與銀行漸層縮圖
 ├── data/
-│   └── mockData.ts                  # 信用卡總資料庫（含台新 7+1、國泰 CUBE、玉山 Unicard 完整方案）
+│   └── mockData.ts                  # 信用卡與行動支付總資料庫（26 家銀行、27 張卡、14 種支付）
 ├── lib/
-│   ├── supabase/client.ts           # Supabase 客戶端連線封裝
+│   ├── supabase/
+│   │   ├── client.ts                # Supabase 客戶端連線封裝
+│   │   └── sync.ts                  # Supabase 雲端同步（評價彙整、cards_config、usage_events）
+│   ├── paymentAppLinks.ts           # 行動支付 App URL Scheme 快速喚起對照
+│   ├── placesCache.ts               # 100m 空間網格快取（12h TTL）與 80m/1s GPS 防抖
+│   ├── rateLimit.ts                 # API 速率限制保護
 │   └── utils.ts                     # cn() ClassName 輔助函式
 ├── store/
 │   └── useCardStore.ts              # Zustand 狀態持久化 Store（持卡、方案、等級、金鑰、策略）
@@ -189,7 +208,7 @@ src/
 
 ## 🧮 核心回饋精算與方案匹配引擎
 
-核心精算邏輯實作於 [`src/utils/cardUtils.ts`](file:///c:/Antigravity/P18%20creadit%20card%20map/src/utils/cardUtils.ts) 的 `getBestCardsForStore()`：
+核心精算邏輯實作於 [`src/utils/cardUtils.ts`](src/utils/cardUtils.ts) 的 `getBestCardsForStore()`：
 
 ```mermaid
 flowchart TD
@@ -316,6 +335,13 @@ npm run build
 ### Q6: 如何重設我的所有卡片與錢包設定？
 * 資料皆儲存於瀏覽器 `localStorage`（Key 名稱為 `card-store`）。
 * 於瀏覽器開發者工具 (F12) -> Application -> Local Storage 中清除 `card-store` 並重新整理即可還原為初始設定。
+
+---
+
+## 📬 聯絡合作與法規警語
+* **版本**：v1.0
+* **聯絡與合作**：[zuzusun.jp@gmail.com](mailto:zuzusun.jp@gmail.com)
+* **法規警語**：謹慎理財 信用至上。網站內已依法規配置「謹慎理財 信用至上」警語，且不提供任何私下退佣返利。
 
 ### Q7: 我存下來的卡片、自訂支付、評價與附近店家快取要怎麼查看？
 * 本系統不強制雲端登入，所有個人資料都存在您當下使用的瀏覽器 `localStorage` 中：
