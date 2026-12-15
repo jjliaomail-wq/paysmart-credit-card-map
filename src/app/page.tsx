@@ -165,43 +165,67 @@ function CardRecommendationItem({
             {/* 若高比例回報不可刷卡，將「現金支付」排在第一個位置 */}
             {cashFirst && <CashFirstRankingCard cashAlert={cashAlert} compact={true} />}
 
-            {/* 若市場推廣卡回饋高於手頭持卡，插入推薦申辦選項；無更高則照舊不顯示 */}
-            {promotedCard && (
-              <div
-                key={`promoted-${promotedCard.card.id}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (promotedCard.card.affiliateUrl) {
-                    window.open(promotedCard.card.affiliateUrl, '_blank', 'noopener,noreferrer');
-                  }
-                }}
-                className="flex-shrink-0 snap-start flex items-center gap-2.5 rounded-lg px-2.5 py-2 border-2 border-amber-400/80 bg-gradient-to-r from-amber-50/90 via-orange-50/80 to-amber-50/90 dark:from-amber-950/40 dark:via-orange-950/30 dark:to-amber-950/40 min-w-[220px] max-w-[280px] shadow-xs cursor-pointer hover:border-amber-500 transition-all group"
-                title="點擊前往申辦"
-              >
-                <div className="flex-shrink-0 px-1.5 py-0.5 rounded-full flex items-center justify-center text-[10px] font-extrabold bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-xs">
-                  推薦神卡
-                </div>
-                <div className="w-11 h-7 rounded-md bg-muted overflow-hidden flex-shrink-0 border border-amber-300/60">
-                  <CardAvatar bank={promotedCard.card.bank} name={promotedCard.card.name} imageUrl={promotedCard.card.imageUrl} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between gap-1 mb-0.5">
-                    <span className="text-[11px] font-bold text-foreground truncate">{promotedCard.card.name}</span>
-                    <span className="text-[10px] font-extrabold px-1.5 rounded-full text-white bg-gradient-to-r from-orange-500 to-rose-500 flex-shrink-0">
-                      {promotedCard.bestReward.totalRate.toFixed(1)}%
-                    </span>
+            {/* 若市場推廣卡回饋高於手頭持卡且未被回報不可用，優先顯示推薦申辦選項 */}
+            {promotedCard && (() => {
+              const pMethod = promotedCard.bestReward.paymentMethod || 'physical';
+              const pLabel = mobilePayments.find(m => m.id === pMethod)?.name || '實體卡';
+              const pKey = makePaymentFeedbackKey(rec.store.id, promotedCard.card.id, pMethod);
+              const pUnusable = isPaymentOptionUnusable({
+                storeId: rec.store.id,
+                cardId: promotedCard.card.id,
+                paymentMethod: pMethod,
+                cloudStats: cloudFeedbackByTarget[pKey],
+                localFeedback: feedbackMap[pKey],
+              });
+              if (pUnusable) return null;
+              return (
+                <div
+                  key={`promoted-${promotedCard.card.id}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (promotedCard.card.affiliateUrl) {
+                      window.open(promotedCard.card.affiliateUrl, '_blank', 'noopener,noreferrer');
+                    }
+                  }}
+                  className="flex-shrink-0 snap-start flex flex-col justify-between rounded-lg px-2.5 py-2 border-2 border-amber-400/80 bg-gradient-to-r from-amber-50/90 via-orange-50/80 to-amber-50/90 dark:from-amber-950/40 dark:via-orange-950/30 dark:to-amber-950/40 min-w-[240px] max-w-[290px] shadow-xs cursor-pointer hover:border-amber-500 transition-all group"
+                  title="點擊前往申辦"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex-shrink-0 px-1.5 py-0.5 rounded-full flex items-center justify-center text-[10px] font-extrabold bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-xs">
+                      推薦神卡
+                    </div>
+                    <div className="w-11 h-7 rounded-md bg-muted overflow-hidden flex-shrink-0 border border-amber-300/60">
+                      <CardAvatar bank={promotedCard.card.bank} name={promotedCard.card.name} imageUrl={promotedCard.card.imageUrl} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1 mb-0.5">
+                        <span className="text-[11px] font-bold text-foreground truncate">{promotedCard.card.name}</span>
+                        <span className="text-[10px] font-extrabold px-1.5 rounded-full text-white bg-gradient-to-r from-orange-500 to-rose-500 flex-shrink-0">
+                          {promotedCard.bestReward.totalRate.toFixed(1)}%
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-[9px] font-bold text-amber-800 dark:text-amber-200 bg-amber-100/90 dark:bg-amber-900/60 px-1 py-0.2 rounded">
+                          +{promotedCard.rateDiff}% 升級
+                        </span>
+                        <span className="text-[9px] text-primary underline font-bold group-hover:text-primary/80">
+                          申辦 →
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[9px] font-bold text-amber-800 dark:text-amber-200 bg-amber-100/90 dark:bg-amber-900/60 px-1 py-0.2 rounded">
-                      +{promotedCard.rateDiff}% 升級
-                    </span>
-                    <span className="text-[9px] text-primary underline font-bold group-hover:text-primary/80">
-                      申辦 →
-                    </span>
-                  </div>
+                  <PaymentVoteControls
+                    storeId={rec.store.id}
+                    storeName={rec.store.name}
+                    cardId={promotedCard.card.id}
+                    cardName={promotedCard.card.name}
+                    paymentMethod={pMethod}
+                    paymentLabel={pLabel}
+                    compact={true}
+                  />
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {sortedDisplayCards.map((card, cardIdx) => {
               const { planMatched, requiredPlan, totalRate, paymentMethod, isUncapped, estimatedReward, dateHint } = card.rewardInfo;
@@ -315,6 +339,56 @@ function CardRecommendationItem({
                 </div>
               );
             })}
+
+            {/* 若推薦神卡被回報不可用，移到排序最後並變色警示 */}
+            {promotedCard && (() => {
+              const pMethod = promotedCard.bestReward.paymentMethod || 'physical';
+              const pLabel = mobilePayments.find(m => m.id === pMethod)?.name || '實體卡';
+              const pKey = makePaymentFeedbackKey(rec.store.id, promotedCard.card.id, pMethod);
+              const pUnusable = isPaymentOptionUnusable({
+                storeId: rec.store.id,
+                cardId: promotedCard.card.id,
+                paymentMethod: pMethod,
+                cloudStats: cloudFeedbackByTarget[pKey],
+                localFeedback: feedbackMap[pKey],
+              });
+              if (!pUnusable) return null;
+              return (
+                <div
+                  key={`promoted-unusable-${promotedCard.card.id}`}
+                  className="flex-shrink-0 snap-start flex flex-col justify-between rounded-lg px-2.5 py-2 border bg-rose-500/10 border-rose-400/60 opacity-75 dark:bg-rose-950/30 dark:border-rose-700/60 min-w-[240px] max-w-[290px]"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold bg-rose-600 text-white">
+                      ✕
+                    </div>
+                    <div className="w-11 h-7 rounded-md bg-muted overflow-hidden flex-shrink-0 border border-border/60 grayscale">
+                      <CardAvatar bank={promotedCard.card.bank} name={promotedCard.card.name} imageUrl={promotedCard.card.imageUrl} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-1 mb-0.5">
+                        <span className="text-[11px] font-bold truncate line-through text-rose-700 dark:text-rose-300">
+                          {promotedCard.card.name}
+                        </span>
+                        <span className="text-[9px] px-1.5 py-0.5 bg-rose-600 text-white rounded-full font-bold flex-shrink-0">
+                          ⛔ 不可用
+                        </span>
+                      </div>
+                      <span className="text-[9px] text-muted-foreground">{pLabel}</span>
+                    </div>
+                  </div>
+                  <PaymentVoteControls
+                    storeId={rec.store.id}
+                    storeName={rec.store.name}
+                    cardId={promotedCard.card.id}
+                    cardName={promotedCard.card.name}
+                    paymentMethod={pMethod}
+                    paymentLabel={pLabel}
+                    compact={true}
+                  />
+                </div>
+              );
+            })()}
           </div>
 
           {/* Dot indicators */}

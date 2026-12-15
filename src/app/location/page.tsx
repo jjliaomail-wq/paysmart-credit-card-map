@@ -545,7 +545,7 @@ export default function LocationPage() {
                   </div>
                 </div>
               ) : bestCards.length > 0 ? (
-                <div className="space-y-3">
+                <div className="flex flex-col gap-3">
                   <h3 className="font-medium text-sm text-muted-foreground">為您推薦最佳支付組合</h3>
 
                   {/* 社群回報「僅收現金 / 不可刷卡」警示條（所有人可見） */}
@@ -583,31 +583,48 @@ export default function LocationPage() {
                     </div>
                   )}
 
-                  {/* 若市場推廣卡回饋高於持有卡，優先顯示推薦申辦選項；若無更高則照舊 */}
-                  {promotedCard && (
+                  {/* 若市場推廣卡回饋高於持有卡，優先顯示推薦申辦選項；若被回報不可用則移到最後並變色 */}
+                  {promotedCard && (() => {
+                    const pMethod = promotedCard.bestReward.paymentMethod || 'physical';
+                    const pLabel = mobilePayments.find(m => m.id === pMethod)?.name || '實體卡';
+                    const pKey = makePaymentFeedbackKey(selectedStore.id, promotedCard.card.id, pMethod);
+                    const pUnusable = isPaymentOptionUnusable({
+                      storeId: selectedStore.id,
+                      cardId: promotedCard.card.id,
+                      paymentMethod: pMethod,
+                      cloudStats: cloudFeedbackByTarget[pKey],
+                      localFeedback: feedbackMap[pKey],
+                    });
+                    return (
                     <div
                       onClick={() => {
-                        if (promotedCard.card.affiliateUrl) {
+                        if (!pUnusable && promotedCard.card.affiliateUrl) {
                           window.open(promotedCard.card.affiliateUrl, '_blank', 'noopener,noreferrer');
                         }
                       }}
-                      className="flex items-start p-3.5 border-2 border-amber-400/80 rounded-2xl bg-gradient-to-r from-amber-500/10 via-orange-500/5 to-primary/5 shadow-xs gap-3.5 cursor-pointer hover:border-amber-500 transition-all group"
-                      title="點擊前往申辦"
+                      className={`flex items-start p-3.5 border-2 rounded-2xl shadow-xs gap-3.5 transition-all group ${
+                        pUnusable
+                          ? 'order-last bg-rose-500/10 border-rose-400/60 opacity-75 dark:bg-rose-950/30 dark:border-rose-700/60'
+                          : 'border-amber-400/80 bg-gradient-to-r from-amber-500/10 via-orange-500/5 to-primary/5 cursor-pointer hover:border-amber-500'
+                      }`}
+                      title={pUnusable ? "社群回報不可用" : "點擊前往申辦"}
                     >
-                      <div className="w-16 h-10 rounded-md bg-muted overflow-hidden flex-shrink-0 border border-amber-300/60">
+                      <div className={`w-16 h-10 rounded-md bg-muted overflow-hidden flex-shrink-0 border ${pUnusable ? 'grayscale border-border/60' : 'border-amber-300/60'}`}>
                         <CardAvatar bank={promotedCard.card.bank} name={promotedCard.card.name} imageUrl={promotedCard.card.imageUrl} />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex justify-between items-start gap-2">
                           <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold bg-gradient-to-r from-amber-500 to-orange-500 text-white flex-shrink-0">
-                              推薦神卡
+                            <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold text-white flex-shrink-0 ${pUnusable ? 'bg-rose-600' : 'bg-gradient-to-r from-amber-500 to-orange-500'}`}>
+                              {pUnusable ? '⛔ 不可用' : '推薦神卡'}
                             </span>
-                            <h4 className="font-bold text-sm leading-tight truncate">{promotedCard.card.name}</h4>
+                            <h4 className={`font-bold text-sm leading-tight truncate ${pUnusable ? 'line-through text-rose-700 dark:text-rose-300' : ''}`}>{promotedCard.card.name}</h4>
                           </div>
-                          <span className="inline-block px-2 py-0.5 text-xs font-extrabold rounded-full bg-gradient-to-r from-orange-500 to-rose-500 text-white flex-shrink-0">
-                            {promotedCard.bestReward.totalRate.toFixed(1)}%
-                          </span>
+                          {!pUnusable && (
+                            <span className="inline-block px-2 py-0.5 text-xs font-extrabold rounded-full bg-gradient-to-r from-orange-500 to-rose-500 text-white flex-shrink-0">
+                              {promotedCard.bestReward.totalRate.toFixed(1)}%
+                            </span>
+                          )}
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
                           <span className="text-[10px] font-bold text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-900/50 px-1.5 py-0.5 rounded-full">
@@ -618,18 +635,29 @@ export default function LocationPage() {
                               {promotedCard.bestReward.requiredPlan}方案
                             </span>
                           )}
-                          <span className="text-[10px] text-primary font-bold underline group-hover:opacity-80 ml-auto">
-                            前往申辦 →
-                          </span>
+                          {!pUnusable && (
+                            <span className="text-[10px] text-primary font-bold underline group-hover:opacity-80 ml-auto">
+                              前往申辦 →
+                            </span>
+                          )}
                         </div>
                         {promotedCard.card.promoHighlight && (
                           <p className="text-[11px] text-muted-foreground mt-1 truncate">
                             ✨ {promotedCard.card.promoHighlight}
                           </p>
                         )}
+                        <PaymentVoteControls
+                          storeId={selectedStore.id}
+                          storeName={selectedStore.name}
+                          cardId={promotedCard.card.id}
+                          cardName={promotedCard.card.name}
+                          paymentMethod={pMethod}
+                          paymentLabel={pLabel}
+                        />
                       </div>
                     </div>
-                  )}
+                    );
+                  })()}
 
                   {[...bestCards].sort((a, b) => {
                     const keyA = makePaymentFeedbackKey(selectedStore.id, a.card.id, a.rewardInfo.paymentMethod);
