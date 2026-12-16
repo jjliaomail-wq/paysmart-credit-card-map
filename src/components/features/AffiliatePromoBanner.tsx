@@ -93,10 +93,11 @@ export function AffiliatePromoBanner({
       {/* 辦卡按鈕與法規警語 */}
       <div className="flex items-center justify-between pt-1 flex-wrap gap-2">
         <a
-          href={card.affiliateUrl || "#"}
+          href={card.affiliateUrl || card.officialUrl || "#"}
           target="_blank"
           rel="noopener noreferrer"
-          className="w-full sm:w-auto flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white font-bold text-xs shadow-xs transition-all active:scale-[0.98]"
+          onClick={(e) => e.stopPropagation()}
+          className="w-full sm:w-auto flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white font-bold text-xs shadow-xs transition-all active:scale-[0.98]"
         >
           <span>了解詳情 / 立即申辦</span>
           <ArrowUpRight className="w-3.5 h-3.5 stroke-[2.5]" />

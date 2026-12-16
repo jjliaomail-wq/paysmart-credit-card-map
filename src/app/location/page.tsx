@@ -600,19 +600,14 @@ export default function LocationPage() {
                       cloudStats: cloudFeedbackByTarget[pKey],
                       localFeedback: feedbackMap[pKey],
                     });
+                    const applyUrl = promotedCard.card.affiliateUrl || promotedCard.card.officialUrl;
                     return (
                     <div
-                      onClick={() => {
-                        if (!pUnusable && promotedCard.card.affiliateUrl) {
-                          window.open(promotedCard.card.affiliateUrl, '_blank', 'noopener,noreferrer');
-                        }
-                      }}
                       className={`flex items-start p-3.5 border-2 rounded-2xl shadow-xs gap-3.5 transition-all group ${
                         pUnusable
                           ? 'order-last bg-rose-500/10 border-rose-400/60 opacity-75 dark:bg-rose-950/30 dark:border-rose-700/60'
-                          : 'border-amber-400/80 bg-gradient-to-r from-amber-500/10 via-orange-500/5 to-primary/5 cursor-pointer hover:border-amber-500'
+                          : 'border-amber-400/80 bg-gradient-to-r from-amber-500/10 via-orange-500/5 to-primary/5 hover:border-amber-500'
                       }`}
-                      title={pUnusable ? "社群回報不可用" : "點擊前往申辦"}
                     >
                       <div className={`w-16 h-10 rounded-md bg-muted overflow-hidden flex-shrink-0 border ${pUnusable ? 'grayscale border-border/60' : 'border-amber-300/60'}`}>
                         <CardAvatar bank={promotedCard.card.bank} name={promotedCard.card.name} imageUrl={promotedCard.card.imageUrl} />
@@ -621,7 +616,7 @@ export default function LocationPage() {
                         <div className="flex justify-between items-start gap-2">
                           <div className="flex items-center gap-1.5 min-w-0">
                             <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold text-white flex-shrink-0 ${pUnusable ? 'bg-rose-600' : 'bg-gradient-to-r from-amber-500 to-orange-500'}`}>
-                              {pUnusable ? '⛔ 不可用' : '推薦神卡'}
+                              {pUnusable ? '⛔ 不可用' : '#1 推薦神卡'}
                             </span>
                             <h4 className={`font-bold text-sm leading-tight truncate ${pUnusable ? 'line-through text-rose-700 dark:text-rose-300' : ''}`}>{promotedCard.card.name}</h4>
                           </div>
@@ -640,10 +635,15 @@ export default function LocationPage() {
                               {promotedCard.bestReward.requiredPlan}方案
                             </span>
                           )}
-                          {!pUnusable && (
-                            <span className="text-[10px] text-primary font-bold underline group-hover:opacity-80 ml-auto">
+                          {!pUnusable && applyUrl && (
+                            <a
+                              href={applyUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[11px] text-primary font-bold underline hover:opacity-80 ml-auto"
+                            >
                               前往申辦 →
-                            </span>
+                            </a>
                           )}
                         </div>
                         {promotedCard.card.promoHighlight && (

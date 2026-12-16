@@ -183,21 +183,15 @@ function CardRecommendationItem({
                 localFeedback: feedbackMap[pKey],
               });
               if (pUnusable) return null;
+              const applyUrl = promotedCard.card.affiliateUrl || promotedCard.card.officialUrl;
               return (
                 <div
                   key={`promoted-${promotedCard.card.id}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (promotedCard.card.affiliateUrl) {
-                      window.open(promotedCard.card.affiliateUrl, '_blank', 'noopener,noreferrer');
-                    }
-                  }}
-                  className="flex-shrink-0 snap-start flex flex-col justify-between rounded-lg px-2.5 py-2 border-2 border-amber-400/80 bg-gradient-to-r from-amber-50/90 via-orange-50/80 to-amber-50/90 dark:from-amber-950/40 dark:via-orange-950/30 dark:to-amber-950/40 min-w-[240px] max-w-[290px] shadow-xs cursor-pointer hover:border-amber-500 transition-all group"
-                  title="點擊前往申辦"
+                  className="flex-shrink-0 snap-start flex flex-col justify-between rounded-lg px-2.5 py-2 border-2 border-amber-400/80 bg-gradient-to-r from-amber-50/90 via-orange-50/80 to-amber-50/90 dark:from-amber-950/40 dark:via-orange-950/30 dark:to-amber-950/40 min-w-[240px] max-w-[290px] shadow-xs hover:border-amber-500 transition-all group"
                 >
                   <div className="flex items-center gap-2.5">
                     <div className="flex-shrink-0 px-1.5 py-0.5 rounded-full flex items-center justify-center text-[10px] font-extrabold bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-xs">
-                      推薦神卡
+                      #1 推薦神卡
                     </div>
                     <div className="w-11 h-7 rounded-md bg-muted overflow-hidden flex-shrink-0 border border-amber-300/60">
                       <CardAvatar bank={promotedCard.card.bank} name={promotedCard.card.name} imageUrl={promotedCard.card.imageUrl} />
@@ -213,9 +207,17 @@ function CardRecommendationItem({
                         <span className="text-[9px] font-bold text-amber-800 dark:text-amber-200 bg-amber-100/90 dark:bg-amber-900/60 px-1 py-0.2 rounded">
                           +{promotedCard.rateDiff}% 升級
                         </span>
-                        <span className="text-[9px] text-primary underline font-bold group-hover:text-primary/80">
-                          申辦 →
-                        </span>
+                        {applyUrl && (
+                          <a
+                            href={applyUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="text-[10px] text-primary underline font-bold hover:text-primary/80"
+                          >
+                            立即申辦 →
+                          </a>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -248,8 +250,7 @@ function CardRecommendationItem({
               return (
                 <div
                   key={`${card.card.id}-${paymentMethod}-${cardIdx}`}
-                  className={`flex-shrink-0 snap-start flex flex-col justify-between rounded-lg px-2.5 py-2 border min-w-[240px] max-w-[290px] ${
-                    isUnusable
+                  className={`flex-shrink-0 snap-start flex flex-col justify-between rounded-lg px-2.5 py-2 border min-w-[240px] max-w-[290px] ${isUnusable
                       ? 'bg-rose-500/10 border-rose-400/60 opacity-75 dark:bg-rose-950/30 dark:border-rose-700/60'
                       : needsPlanSwitch
                         ? 'bg-amber-50/60 border-amber-300/60 dark:bg-amber-950/30 dark:border-amber-700/40'
@@ -258,8 +259,7 @@ function CardRecommendationItem({
                 >
                   <div className="flex items-center gap-2.5">
                     {/* Rank badge */}
-                    <div className={`flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold ${
-                      isUnusable
+                    <div className={`flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold ${isUnusable
                         ? 'bg-rose-600 text-white'
                         : rankNumber === 1
                           ? 'bg-yellow-400 text-yellow-900'

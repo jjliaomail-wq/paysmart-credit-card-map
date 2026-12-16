@@ -121,7 +121,7 @@ export const mockCards: CreditCard[] = [
     overseasBaseRate: 0.3,
     excludedBaseStoreIds: ['s1', 's1_mega'], // 全聯與大全聯一般消費無回饋
     officialUrl: 'https://www.cathay-cube.com.tw/cathaybk/personal/product/credit-card/cards/cube-list',
-    affiliateUrl: 'https://example.com/apply/cube',
+    affiliateUrl: 'https://cathaybk.tw/26LEV02Z5',
     isPromoted: true,
     priorityWeight: 80,
     promoHighlight: '新戶享四大常駐權益無上限，餐飲/外送/網購天天享 3%~10% 小樹點！',
@@ -231,7 +231,7 @@ export const mockCards: CreditCard[] = [
     overseasBaseRate: 0.5,
     excludedBaseStoreIds: ['s1'], // 全聯一般消費完全無回饋
     officialUrl: 'https://www.taishinbank.com.tw/TSB/personal/credit/intro/overview/future/ab46dfa7-5d88-11f1-b50f-0050568c09e3',
-    affiliateUrl: 'https://example.com/apply/richart',
+    affiliateUrl: 'https://www.taishinbank.com.tw/TSB/personal/credit/intro/overview/future/ab46dfa7-5d88-11f1-b50f-0050568c09e3',
     isPromoted: true,
     priorityWeight: 90,
     promoHighlight: '新戶綁定扣繳享指定火鍋/燒肉/手搖飲/咖啡最高 10% 狂飆回饋！',
@@ -293,7 +293,8 @@ export const mockCards: CreditCard[] = [
     baseRate: 1.0,
     overseasBaseRate: 1.0,
     excludedBaseStoreIds: ['s1'],
-    affiliateUrl: 'https://example.com/apply/fubon-j',
+    officialUrl: 'https://www.fubon.com/banking/personal/credit_card/all_card/jcard/jcard.htm',
+    affiliateUrl: 'https://www.fubon.com/banking/personal/credit_card/all_card/jcard/jcard.htm',
     isPromoted: true,
     priorityWeight: 70,
     promoHighlight: '日韓旅遊神卡！實體消費享最高 10% 狂飆回饋，LINE Pay 亦享加碼！',
