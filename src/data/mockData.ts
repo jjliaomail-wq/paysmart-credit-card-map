@@ -231,7 +231,7 @@ export const mockCards: CreditCard[] = [
     overseasBaseRate: 0.5,
     excludedBaseStoreIds: ['s1'], // 全聯一般消費完全無回饋
     officialUrl: 'https://www.taishinbank.com.tw/TSB/personal/credit/intro/overview/future/ab46dfa7-5d88-11f1-b50f-0050568c09e3',
-    affiliateUrl: 'https://www.taishinbank.com.tw/TSB/personal/credit/intro/overview/future/ab46dfa7-5d88-11f1-b50f-0050568c09e3',
+    affiliateUrl: 'https://www.taishinbank.com.tw/eService/CreditCardAP/apply/m.jsp?c=0F7744D600E04E30C6E3583F90E86D256DDFCF2C78E4B9394AEEC27225A12CCF5ADF67&appid=TSCMS',
     isPromoted: true,
     priorityWeight: 90,
     promoHighlight: '新戶綁定扣繳享指定火鍋/燒肉/手搖飲/咖啡最高 10% 狂飆回饋！',
@@ -387,6 +387,11 @@ export const mockCards: CreditCard[] = [
     baseRate: 1.0,
     overseasBaseRate: 2.0,
     excludedBaseStoreIds: ['s1'],
+    officialUrl: 'https://dawho.tw/hot/card/',
+    affiliateUrl: 'https://bank.sinopac.com/sinopacBT/webevents/1809_mgm/index.html?c=OR3S3B8',
+    isPromoted: true,
+    priorityWeight: 75,
+    promoHighlight: '大戶等級指定通路最高享 6% 回饋（加碼 5%），數位帳戶神卡！',
     plans: ['小戶等級', '中戶等級', '大戶等級'],
     planDetails: [
       { name: '小戶等級', description: '一般帳戶', maxRate: 2.0, icon: '🌱' },
