@@ -20,7 +20,7 @@ import {
   isPaymentOptionUnusable,
 } from "@/components/features/PaymentFeedbackWidget";
 import { makePaymentFeedbackKey } from "@/lib/supabase/sync";
-import { getPaymentAppLink } from "@/lib/paymentAppLinks";
+import { getPaymentAppLink, launchPaymentApp } from "@/lib/paymentAppLinks";
 
 const QUICK_CATEGORIES = [
   { label: "🏪 超商", keyword: "超商 便利商店", matchCategories: ["超商"], matchKeywords: ["7-eleven", "7-11", "全家", "萊爾富", "ok", "超商"] },
@@ -759,13 +759,14 @@ export default function LocationPage() {
                               const appLink = getPaymentAppLink(paymentMethod);
                               if (!appLink) return null;
                               return (
-                                <a
-                                  href={appLink.url}
+                                <button
+                                  type="button"
+                                  onClick={() => launchPaymentApp(appLink)}
                                   className="inline-flex items-center gap-0.5 px-2 py-0.5 bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-bold rounded-full"
                                   title={appLink.hint || appLink.label}
                                 >
                                   📱 {appLink.label}
-                                </a>
+                                </button>
                               );
                             })()}
                           </div>

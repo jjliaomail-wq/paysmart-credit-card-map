@@ -20,7 +20,7 @@ import {
   isPaymentOptionUnusable,
 } from "@/components/features/PaymentFeedbackWidget";
 import { StoreCashAlert, makePaymentFeedbackKey } from "@/lib/supabase/sync";
-import { getPaymentAppLink } from "@/lib/paymentAppLinks";
+import { getPaymentAppLink, launchPaymentApp } from "@/lib/paymentAppLinks";
 
 function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
   const R = 6371; // km
@@ -251,21 +251,21 @@ function CardRecommendationItem({
                 <div
                   key={`${card.card.id}-${paymentMethod}-${cardIdx}`}
                   className={`flex-shrink-0 snap-start flex flex-col justify-between rounded-lg px-2.5 py-2 border min-w-[240px] max-w-[290px] ${isUnusable
-                      ? 'bg-rose-500/10 border-rose-400/60 opacity-75 dark:bg-rose-950/30 dark:border-rose-700/60'
-                      : needsPlanSwitch
-                        ? 'bg-amber-50/60 border-amber-300/60 dark:bg-amber-950/30 dark:border-amber-700/40'
-                        : 'bg-muted/40 border-border/40'
+                    ? 'bg-rose-500/10 border-rose-400/60 opacity-75 dark:bg-rose-950/30 dark:border-rose-700/60'
+                    : needsPlanSwitch
+                      ? 'bg-amber-50/60 border-amber-300/60 dark:bg-amber-950/30 dark:border-amber-700/40'
+                      : 'bg-muted/40 border-border/40'
                     }`}
                 >
                   <div className="flex items-center gap-2.5">
                     {/* Rank badge */}
                     <div className={`flex-shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-extrabold ${isUnusable
-                        ? 'bg-rose-600 text-white'
-                        : rankNumber === 1
-                          ? 'bg-yellow-400 text-yellow-900'
-                          : rankNumber === 2
-                            ? 'bg-zinc-300 text-zinc-700'
-                            : 'bg-amber-600/80 text-white'
+                      ? 'bg-rose-600 text-white'
+                      : rankNumber === 1
+                        ? 'bg-yellow-400 text-yellow-900'
+                        : rankNumber === 2
+                          ? 'bg-zinc-300 text-zinc-700'
+                          : 'bg-amber-600/80 text-white'
                       }`}>
                       {isUnusable ? '✕' : rankNumber}
                     </div>
@@ -331,14 +331,17 @@ function CardRecommendationItem({
                           const appLink = getPaymentAppLink(paymentMethod);
                           if (!appLink) return null;
                           return (
-                            <a
-                              href={appLink.url}
-                              onClick={(e) => e.stopPropagation()}
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                launchPaymentApp(appLink);
+                              }}
                               className="text-[9px] font-bold text-primary bg-primary/10 hover:bg-primary/20 px-1.5 py-0.5 rounded-full whitespace-nowrap"
                               title={appLink.hint || appLink.label}
                             >
                               📱 {appLink.label}
-                            </a>
+                            </button>
                           );
                         })()}
                       </div>
