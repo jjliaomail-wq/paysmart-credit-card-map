@@ -37,6 +37,12 @@ export default function ProfilePage() {
     ownedPaymentMethods,
     showFeedbackUI,
     setShowFeedbackUI,
+    searchRadius,
+    setSearchRadius,
+    searchResultLimit,
+    setSearchResultLimit,
+    manualFloor,
+    setManualFloor,
   } = useCardStore();
 
   const [inputGeminiKey, setInputGeminiKey] = useState(geminiApiKey || "");
@@ -243,6 +249,141 @@ export default function ProfilePage() {
             className="w-5 h-5 mt-1 accent-primary rounded cursor-pointer flex-shrink-0"
           />
         </label>
+      </div>
+
+      {/* 1.6 搜尋範圍、店家數量與定位高度設定 */}
+      <div className="bg-card border border-border rounded-2xl p-5 shadow-sm mb-6 space-y-5">
+        <div>
+          <h2 className="font-bold text-base text-foreground">附近搜尋範圍、數量與定位高度</h2>
+          <p className="text-xs text-muted-foreground mt-1">
+            自訂首頁與附近地圖抓取店家的半徑、顯示家數，以及所在樓層高度（支援一般所有店家）。
+          </p>
+        </div>
+
+        {/* 搜尋半徑 */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-foreground">搜尋周圍範圍</span>
+            <span className="text-primary font-bold">
+              {searchRadius >= 1000 ? `${(searchRadius / 1000).toFixed(1)} 公里` : `${searchRadius} 公尺`}
+            </span>
+          </div>
+          <div className="grid grid-cols-5 gap-1.5">
+            {[200, 500, 1000, 1500, 2000].map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => {
+                  setSearchRadius(r);
+                  triggerSavedNotice(`搜尋範圍已設為 ${r >= 1000 ? `${r / 1000} 公里` : `${r} 公尺`}`);
+                }}
+                className={`py-2 rounded-xl text-xs font-bold border transition-all ${
+                  searchRadius === r
+                    ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                    : "bg-background border-border text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {r >= 1000 ? `${r / 1000}km` : `${r}m`}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 顯示店家數量 */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-foreground">顯示最近店家數量</span>
+            <span className="text-primary font-bold">{searchResultLimit} 家（同距離一併顯示）</span>
+          </div>
+          <div className="grid grid-cols-4 gap-1.5">
+            {[5, 10, 15, 20].map((cnt) => (
+              <button
+                key={cnt}
+                type="button"
+                onClick={() => {
+                  setSearchResultLimit(cnt);
+                  triggerSavedNotice(`顯示數量已設為最近 ${cnt} 家`);
+                }}
+                className={`py-2 rounded-xl text-xs font-bold border transition-all ${
+                  searchResultLimit === cnt
+                    ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                    : "bg-background border-border text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {cnt} 家
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* 定位高度 / 樓層 */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-foreground">定位高度（樓層）</span>
+            <span className="text-primary font-bold">
+              {manualFloor === null
+                ? "自動（GPS 高程）"
+                : manualFloor < 0
+                  ? `手動 B${Math.abs(manualFloor)}`
+                  : `手動 ${manualFloor}F`}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                setManualFloor(null);
+                triggerSavedNotice("已切換為自動 GPS 高度推算");
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                manualFloor === null
+                  ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                  : "bg-background border-border text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              自動
+            </button>
+            {[-2, -1, 1, 2, 3, 5, 8].map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => {
+                  setManualFloor(f);
+                  triggerSavedNotice(`已設定高度為 ${f < 0 ? `B${Math.abs(f)}` : `${f}F`}`);
+                }}
+                className={`px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                  manualFloor === f
+                    ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                    : "bg-background border-border text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {f < 0 ? `B${Math.abs(f)}` : `${f}F`}
+              </button>
+            ))}
+            <div className="flex items-center gap-1 ml-auto">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = (manualFloor ?? 1) - 1;
+                  setManualFloor(next === 0 ? -1 : next);
+                }}
+                className="w-7 h-7 rounded-lg border border-border bg-background font-bold text-sm hover:bg-muted"
+              >
+                -
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = (manualFloor ?? 1) + 1;
+                  setManualFloor(next === 0 ? 1 : next);
+                }}
+                className="w-7 h-7 rounded-lg border border-border bg-background font-bold text-sm hover:bg-muted"
+              >
+                +
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* 2. Gemini API 金鑰設定 */}

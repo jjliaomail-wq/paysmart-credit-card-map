@@ -25,12 +25,19 @@ import { getPaymentAppLink, launchPaymentApp } from "@/lib/paymentAppLinks";
 const QUICK_CATEGORIES = [
   { label: "🏪 超商", keyword: "超商 便利商店", matchCategories: ["超商"], matchKeywords: ["7-eleven", "7-11", "全家", "萊爾富", "ok", "超商"] },
   { label: "🍜 餐廳", keyword: "餐廳 restaurant", matchCategories: ["餐飲", "速食"], matchKeywords: ["餐廳", "麥當勞", "火鍋", "燒肉", "拉麵"] },
-  { label: "⛽ 加油站", keyword: "加油站 gas station", matchCategories: ["加油站"], matchKeywords: ["加油", "中油", "台塑"] },
   { label: "☕ 咖啡", keyword: "咖啡 cafe", matchCategories: ["咖啡"], matchKeywords: ["咖啡", "星巴克", "路易莎", "cama"] },
+  { label: "🍞 烘焙甜點", keyword: "烘焙 麵包", matchCategories: ["烘焙甜點"], matchKeywords: ["麵包", "烘焙", "蛋糕", "甜點"] },
   { label: "🏪 超市", keyword: "超市 supermarket", matchCategories: ["超市", "量販"], matchKeywords: ["全聯", "大全聯", "家樂福", "大潤發", "超市"] },
-  { label: "🏦 銀行", keyword: "銀行 ATM", matchCategories: ["銀行"], matchKeywords: ["銀行", "atm"] },
-  { label: "💊 藥妝", keyword: "藥妝 pharmacy", matchCategories: ["藥妝"], matchKeywords: ["屈臣氏", "康是美", "藥局", "藥妝"] },
+  { label: "🏬 百貨", keyword: "百貨 mall", matchCategories: ["百貨"], matchKeywords: ["百貨", "誠品", "新光", "遠東", "微風", "sogo"] },
+  { label: "💊 藥妝", keyword: "藥妝 pharmacy", matchCategories: ["藥妝"], matchKeywords: ["屈臣氏", "康是美", "藥局", "藥妝", "寶雅"] },
+  { label: "🏥 醫療診所", keyword: "診所 醫院", matchCategories: ["醫療診所"], matchKeywords: ["診所", "醫院", "牙醫", "中醫"] },
+  { label: "💈 美容美髮", keyword: "美髮 美容", matchCategories: ["美容美髮"], matchKeywords: ["髮廊", "美髮", "美容", "美甲"] },
+  { label: "🛍️ 服飾/3C", keyword: "服飾 3C", matchCategories: ["服飾", "3C", "書店", "生活用品"], matchKeywords: ["uniqlo", "zara", "apple", "燦坤", "書店"] },
+  { label: "⛽ 加油站", keyword: "加油站 gas station", matchCategories: ["加油站"], matchKeywords: ["加油", "中油", "台塑"] },
   { label: "🅿️ 停車場", keyword: "停車場 parking", matchCategories: ["停車場"], matchKeywords: ["停車"] },
+  { label: "🏦 銀行/ATM", keyword: "銀行 ATM", matchCategories: ["銀行"], matchKeywords: ["銀行", "atm"] },
+  { label: "🏨 住宿旅遊", keyword: "飯店 住宿", matchCategories: ["住宿旅遊"], matchKeywords: ["飯店", "旅店", "酒店", "hotel"] },
+  { label: "🐾 寵物/運動", keyword: "寵物 健身", matchCategories: ["寵物", "運動健身", "一般店家", "商店"], matchKeywords: ["寵物", "健身", "運動"] },
 ];
 
 // 類別對應顏色（用於探索圓點）
@@ -104,6 +111,10 @@ export default function LocationPage() {
     feedbackMap,
     cloudFeedbackByTarget,
     fetchCloudFeedback,
+    searchRadius,
+    searchResultLimit,
+    manualFloor,
+    setManualFloor,
   } = useCardStore();
 
   useEffect(() => {
@@ -184,6 +195,7 @@ export default function LocationPage() {
         lat,
         lng,
         lang: userNationality || "zh-TW",
+        radius: searchRadius || 500,
         apiKey: googleMapsApiKey,
         forceRefresh,
       });
@@ -193,7 +205,13 @@ export default function LocationPage() {
       else stores = stores.map((s) => getLocalizedStore(s, userNationality));
       const distances = stores.map((store) => ({ store, distance: getDistance(lat, lng, store.lat, store.lng) }));
       distances.sort((a, b) => a.distance - b.distance);
-      const sorted = distances.slice(0, 10).map((d) => d.store);
+      const limit = Math.max(1, searchResultLimit || 5);
+      let sliced = distances;
+      if (distances.length > limit) {
+        const cutoffMeters = Math.round(distances[limit - 1].distance * 1000);
+        sliced = distances.filter((d, idx) => idx < limit || Math.round(d.distance * 1000) <= cutoffMeters);
+      }
+      const sorted = sliced.map((d) => d.store);
       setFetchedStores(sorted);
 
       // 若有 pending store，自動選中
@@ -216,7 +234,7 @@ export default function LocationPage() {
     if (dragDebounceRef.current) clearTimeout(dragDebounceRef.current);
     const lang = userNationality || "zh-TW";
     dragDebounceRef.current = setTimeout(() => {
-      if (shouldFetchForMovement(lat, lng, lang)) {
+      if (shouldFetchForMovement(lat, lng, lang, searchRadius || 500)) {
         void fetchStoresData(lat, lng, false);
       }
     }, GPS_DEBOUNCE_MS);
@@ -276,7 +294,7 @@ export default function LocationPage() {
         setCurrentLocation(loc.lat, loc.lng);
         map?.panTo(loc);
         map?.setZoom(16);
-        if (shouldFetchForMovement(loc.lat, loc.lng, userNationality || "zh-TW")) {
+        if (shouldFetchForMovement(loc.lat, loc.lng, userNationality || "zh-TW", searchRadius || 500)) {
           void fetchStoresData(loc.lat, loc.lng, false);
         }
       },
@@ -491,6 +509,63 @@ export default function LocationPage() {
           </div>
         )}
 
+        {/* ── 定位高度 (樓層) 調整 ── */}
+        <div className="mb-3 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
+          <span className="text-xs font-bold text-muted-foreground flex-shrink-0 mr-1">
+            🏢 高度：
+          </span>
+          <button
+            type="button"
+            onClick={() => setManualFloor(null)}
+            className={`flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-bold border transition-all ${manualFloor === null
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-card border-border text-muted-foreground hover:text-foreground"
+              }`}
+          >
+            自動
+          </button>
+          {[-2, -1, 1, 2, 3, 5].map((f) => (
+            <button
+              key={f}
+              type="button"
+              onClick={() => setManualFloor(f)}
+              className={`flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-bold border transition-all ${manualFloor === f
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-card border-border text-muted-foreground hover:text-foreground"
+                }`}
+            >
+              {f < 0 ? `B${Math.abs(f)}` : `${f}F`}
+            </button>
+          ))}
+          <button
+            type="button"
+            onClick={() => {
+              const next = (manualFloor ?? 1) - 1;
+              setManualFloor(next === 0 ? -1 : next);
+            }}
+            className="flex-shrink-0 w-7 h-7 rounded-full border border-border bg-card text-xs font-bold hover:bg-muted"
+            title="降低樓層"
+          >
+            -
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const next = (manualFloor ?? 1) + 1;
+              setManualFloor(next === 0 ? 1 : next);
+            }}
+            className="flex-shrink-0 w-7 h-7 rounded-full border border-border bg-card text-xs font-bold hover:bg-muted"
+            title="提高樓層"
+          >
+            +
+          </button>
+          {manualFloor !== null && (
+            <span className="flex-shrink-0 text-[11px] font-bold text-primary ml-1">
+              目前 {manualFloor < 0 ? `B${Math.abs(manualFloor)}` : `${manualFloor}F`}
+            </span>
+          )}
+        </div>
+
         {/* ── 類別快選 ── */}
         <div className="mb-4">
           <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
@@ -602,65 +677,64 @@ export default function LocationPage() {
                     });
                     const applyUrl = promotedCard.card.affiliateUrl || promotedCard.card.officialUrl;
                     return (
-                    <div
-                      className={`flex items-start p-3.5 border-2 rounded-2xl shadow-xs gap-3.5 transition-all group ${
-                        pUnusable
-                          ? 'order-last bg-rose-500/10 border-rose-400/60 opacity-75 dark:bg-rose-950/30 dark:border-rose-700/60'
-                          : 'border-amber-400/80 bg-gradient-to-r from-amber-500/10 via-orange-500/5 to-primary/5 hover:border-amber-500'
-                      }`}
-                    >
-                      <div className={`w-16 h-10 rounded-md bg-muted overflow-hidden flex-shrink-0 border ${pUnusable ? 'grayscale border-border/60' : 'border-amber-300/60'}`}>
-                        <CardAvatar bank={promotedCard.card.bank} name={promotedCard.card.name} imageUrl={promotedCard.card.imageUrl} />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex justify-between items-start gap-2">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold text-white flex-shrink-0 ${pUnusable ? 'bg-rose-600' : 'bg-gradient-to-r from-amber-500 to-orange-500'}`}>
-                              {pUnusable ? '⛔ 不可用' : '#1 推薦神卡'}
-                            </span>
-                            <h4 className={`font-bold text-sm leading-tight truncate ${pUnusable ? 'line-through text-rose-700 dark:text-rose-300' : ''}`}>{promotedCard.card.name}</h4>
+                      <div
+                        className={`flex items-start p-3.5 border-2 rounded-2xl shadow-xs gap-3.5 transition-all group ${pUnusable
+                            ? 'order-last bg-rose-500/10 border-rose-400/60 opacity-75 dark:bg-rose-950/30 dark:border-rose-700/60'
+                            : 'border-amber-400/80 bg-gradient-to-r from-amber-500/10 via-orange-500/5 to-primary/5 hover:border-amber-500'
+                          }`}
+                      >
+                        <div className={`w-16 h-10 rounded-md bg-muted overflow-hidden flex-shrink-0 border ${pUnusable ? 'grayscale border-border/60' : 'border-amber-300/60'}`}>
+                          <CardAvatar bank={promotedCard.card.bank} name={promotedCard.card.name} imageUrl={promotedCard.card.imageUrl} />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex justify-between items-start gap-2">
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold text-white flex-shrink-0 ${pUnusable ? 'bg-rose-600' : 'bg-gradient-to-r from-amber-500 to-orange-500'}`}>
+                                {pUnusable ? '⛔ 不可用' : '#1 推薦神卡'}
+                              </span>
+                              <h4 className={`font-bold text-sm leading-tight truncate ${pUnusable ? 'line-through text-rose-700 dark:text-rose-300' : ''}`}>{promotedCard.card.name}</h4>
+                            </div>
+                            {!pUnusable && (
+                              <span className="inline-block px-2 py-0.5 text-xs font-extrabold rounded-full bg-gradient-to-r from-orange-500 to-rose-500 text-white flex-shrink-0">
+                                {promotedCard.bestReward.totalRate.toFixed(1)}%
+                              </span>
+                            )}
                           </div>
-                          {!pUnusable && (
-                            <span className="inline-block px-2 py-0.5 text-xs font-extrabold rounded-full bg-gradient-to-r from-orange-500 to-rose-500 text-white flex-shrink-0">
-                              {promotedCard.bestReward.totalRate.toFixed(1)}%
+                          <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                            <span className="text-[10px] font-bold text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-900/50 px-1.5 py-0.5 rounded-full">
+                              比持卡多出 +{promotedCard.rateDiff}%
                             </span>
+                            {promotedCard.bestReward.requiredPlan && (
+                              <span className="text-[10px] text-muted-foreground bg-background px-1.5 py-0.5 rounded border border-border">
+                                {promotedCard.bestReward.requiredPlan}方案
+                              </span>
+                            )}
+                            {!pUnusable && applyUrl && (
+                              <a
+                                href={applyUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[11px] text-primary font-bold underline hover:opacity-80 ml-auto"
+                              >
+                                前往申辦 →
+                              </a>
+                            )}
+                          </div>
+                          {promotedCard.card.promoHighlight && (
+                            <p className="text-[11px] text-muted-foreground mt-1 truncate">
+                              ✨ {promotedCard.card.promoHighlight}
+                            </p>
                           )}
+                          <PaymentVoteControls
+                            storeId={selectedStore.id}
+                            storeName={selectedStore.name}
+                            cardId={promotedCard.card.id}
+                            cardName={promotedCard.card.name}
+                            paymentMethod={pMethod}
+                            paymentLabel={pLabel}
+                          />
                         </div>
-                        <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                          <span className="text-[10px] font-bold text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-900/50 px-1.5 py-0.5 rounded-full">
-                            比持卡多出 +{promotedCard.rateDiff}%
-                          </span>
-                          {promotedCard.bestReward.requiredPlan && (
-                            <span className="text-[10px] text-muted-foreground bg-background px-1.5 py-0.5 rounded border border-border">
-                              {promotedCard.bestReward.requiredPlan}方案
-                            </span>
-                          )}
-                          {!pUnusable && applyUrl && (
-                            <a
-                              href={applyUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-[11px] text-primary font-bold underline hover:opacity-80 ml-auto"
-                            >
-                              前往申辦 →
-                            </a>
-                          )}
-                        </div>
-                        {promotedCard.card.promoHighlight && (
-                          <p className="text-[11px] text-muted-foreground mt-1 truncate">
-                            ✨ {promotedCard.card.promoHighlight}
-                          </p>
-                        )}
-                        <PaymentVoteControls
-                          storeId={selectedStore.id}
-                          storeName={selectedStore.name}
-                          cardId={promotedCard.card.id}
-                          cardName={promotedCard.card.name}
-                          paymentMethod={pMethod}
-                          paymentLabel={pLabel}
-                        />
                       </div>
-                    </div>
                     );
                   })()}
 
@@ -696,8 +770,7 @@ export default function LocationPage() {
                     return (
                       <div
                         key={`${evaluated.card.id}-${paymentMethod}-${index}`}
-                        className={`flex items-start p-4 border rounded-2xl shadow-sm gap-4 ${
-                          isUnusable
+                        className={`flex items-start p-4 border rounded-2xl shadow-sm gap-4 ${isUnusable
                             ? 'bg-rose-500/10 border-rose-400/60 opacity-75 dark:bg-rose-950/30 dark:border-rose-700/60'
                             : needsPlanSwitch
                               ? 'bg-card border-amber-300/70'

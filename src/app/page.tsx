@@ -481,6 +481,9 @@ export default function Home() {
     fetchCloudCards,
     storeCashAlerts,
     fetchCloudFeedback,
+    searchRadius,
+    searchResultLimit,
+    manualFloor,
   } = useCardStore();
   const router = useRouter();
   const [locationStatus, setLocationStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
@@ -512,7 +515,14 @@ export default function Home() {
 
     distances.sort((a, b) => a.distance - b.distance);
 
-    return distances.slice(0, 10).map(d => {
+    const limit = Math.max(1, searchResultLimit || 5);
+    let sliced = distances;
+    if (distances.length > limit) {
+      const cutoffMeters = Math.round(distances[limit - 1].distance * 1000);
+      sliced = distances.filter((d, idx) => idx < limit || Math.round(d.distance * 1000) <= cutoffMeters);
+    }
+
+    return sliced.map(d => {
       const bestCards = getBestCardsForStore(
         d.store.id,
         ownedCardIds,
@@ -527,7 +537,7 @@ export default function Home() {
         bestCards
       };
     });
-  }, [nearbyStores, ownedCardIds, ownedPaymentMethods, customCards, strategyMode, spendAmount, currentLocation]);
+  }, [nearbyStores, ownedCardIds, ownedPaymentMethods, customCards, strategyMode, spendAmount, currentLocation, searchResultLimit]);
 
 
   const availableCategories = Array.from(new Set(recommendations.map(r => r.store.category)));
@@ -553,6 +563,7 @@ export default function Home() {
         lat: latitude,
         lng: longitude,
         lang: userNationality || 'zh-TW',
+        radius: searchRadius || 500,
         apiKey: googleMapsApiKey,
         forceRefresh,
       });
@@ -614,7 +625,7 @@ export default function Home() {
     }
 
     // 位移門檻 (80m) + 1,000ms 防抖：未超過門檻且已有快取時不重複打 API
-    const delay = shouldFetchForMovement(currentLocation.lat, currentLocation.lng, lang)
+    const delay = shouldFetchForMovement(currentLocation.lat, currentLocation.lng, lang, searchRadius || 500)
       ? GPS_DEBOUNCE_MS
       : 0;
     const timer = setTimeout(() => {
@@ -622,7 +633,7 @@ export default function Home() {
       fetchAndSetStores(currentLocation.lat, currentLocation.lng, false);
     }, delay);
     return () => clearTimeout(timer);
-  }, [currentLocation?.lat, currentLocation?.lng, userNationality, googleMapsApiKey]);
+  }, [currentLocation?.lat, currentLocation?.lng, userNationality, googleMapsApiKey, searchRadius]);
 
   const renderRecommendation = (rec: StoreRecommendation, index: number) => {
     const isNearest = index === 0;
@@ -632,7 +643,8 @@ export default function Home() {
     else if (index === 1) label = '第二近店家';
     else if (index === 2) label = '第三近店家';
     else if (index === 3) label = '第四近店家';
-    else label = '第五近店家';
+    else if (index === 4) label = '第五近店家';
+    else label = `第 ${index + 1} 近（同距）`;
 
     const liveBestCards = rec.bestCards;
     const hasCards = liveBestCards.length > 0;
@@ -812,11 +824,16 @@ export default function Home() {
                 當前位置推薦
               </h2>
               <div className="flex items-center gap-2">
-                {currentFloor !== null && (
-                  <span className="text-xs font-medium text-muted-foreground bg-muted px-2 py-1 rounded-full">
-                    約 {currentFloor}F
-                  </span>
-                )}
+                {(() => {
+                  const effFloor = manualFloor !== null ? manualFloor : currentFloor;
+                  if (effFloor === null) return null;
+                  const floorText = effFloor < 0 ? `B${Math.abs(effFloor)}` : `${effFloor}F`;
+                  return (
+                    <span className="text-xs font-medium text-muted-foreground bg-muted px-2 py-1 rounded-full">
+                      {manualFloor !== null ? `設定 ${floorText}` : `約 ${floorText}`}
+                    </span>
+                  );
+                })()}
                 <button onClick={() => locateAndRecommend(true)} className="text-xs text-primary bg-primary/10 px-2 py-1 rounded-full hover:bg-primary/20 transition-colors">
                   重新定位
                 </button>

@@ -29,8 +29,8 @@ export interface FetchPlacesResult {
 const inFlightRequests = new Map<string, Promise<FetchPlacesResult>>();
 
 /** 四捨五入到小數點第 3 位（約 100 公尺網格） */
-export function getSpatialGridKey(lat: number, lng: number, lang: string): string {
-  return `${GRID_CACHE_PREFIX}${lat.toFixed(3)}:${lng.toFixed(3)}:${lang || 'zh-TW'}`;
+export function getSpatialGridKey(lat: number, lng: number, lang: string, radius = 500): string {
+  return `${GRID_CACHE_PREFIX}${lat.toFixed(3)}:${lng.toFixed(3)}:${lang || 'zh-TW'}:r${radius}`;
 }
 
 /** Haversine 公式計算兩點距離（公尺） */
@@ -117,8 +117,8 @@ function setLastFetchedCoords(lat: number, lng: number, lang: string): void {
 }
 
 /** 判斷是否超過 80m 位移門檻（或尚無快取紀錄） */
-export function shouldFetchForMovement(lat: number, lng: number, lang: string): boolean {
-  const gridKey = getSpatialGridKey(lat, lng, lang);
+export function shouldFetchForMovement(lat: number, lng: number, lang: string, radius = 500): boolean {
+  const gridKey = getSpatialGridKey(lat, lng, lang, radius);
   if (readGridCache(gridKey)) {
     // 該網格已有有效快取，交由 fetchNearbyStoresCached 直接命中快取（零 API 呼叫）
     return true;
@@ -132,12 +132,13 @@ export async function fetchNearbyStoresCached(params: {
   lat: number;
   lng: number;
   lang: string;
+  radius?: number;
   apiKey?: string | null;
   forceRefresh?: boolean;
 }): Promise<FetchPlacesResult> {
-  const { lat, lng, lang, apiKey, forceRefresh = false } = params;
+  const { lat, lng, lang, radius = 500, apiKey, forceRefresh = false } = params;
   const effectiveLang = lang || 'zh-TW';
-  const gridKey = getSpatialGridKey(lat, lng, effectiveLang);
+  const gridKey = getSpatialGridKey(lat, lng, effectiveLang, radius);
 
   if (!forceRefresh) {
     const cached = readGridCache(gridKey);
@@ -150,7 +151,7 @@ export async function fetchNearbyStoresCached(params: {
     if (last && last.lang === effectiveLang) {
       const dist = calculateDistanceMeters(last.lat, last.lng, lat, lng);
       if (dist <= GPS_DISTANCE_THRESHOLD_METERS) {
-        const lastKey = getSpatialGridKey(last.lat, last.lng, last.lang);
+        const lastKey = getSpatialGridKey(last.lat, last.lng, last.lang, radius);
         const lastCached = readGridCache(lastKey);
         if (lastCached) {
           return { stores: lastCached.stores, fromCache: true, quotaExceeded: false };
@@ -168,7 +169,8 @@ export async function fetchNearbyStoresCached(params: {
     try {
       const apiKeyParam = apiKey ? `&apiKey=${encodeURIComponent(apiKey)}` : '';
       const langParam = `&lang=${encodeURIComponent(effectiveLang)}`;
-      const res = await fetch(`/api/places?lat=${lat}&lng=${lng}${apiKeyParam}${langParam}`);
+      const radiusParam = `&radius=${encodeURIComponent(String(radius))}`;
+      const res = await fetch(`/api/places?lat=${lat}&lng=${lng}${radiusParam}${apiKeyParam}${langParam}`);
       const data = await res.json();
       const quotaExceeded = Boolean(data.isQuotaExceeded || res.status === 429);
       const stores: Store[] = Array.isArray(data.stores) ? data.stores : [];

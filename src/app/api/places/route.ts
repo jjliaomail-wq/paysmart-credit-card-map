@@ -50,9 +50,21 @@ export async function GET(request: Request) {
   }
 
   try {
+    // 開放搜尋所有周邊一般店家與場所（僅排除純行政區/道路地標），並依距離由近到遠排序
     const requestBody = {
-      includedTypes: ["convenience_store", "supermarket", "grocery_store", "cafe", "restaurant", "pharmacy", "department_store", "shopping_mall", "clothing_store", "electronics_store", "book_store", "home_goods_store", "discount_store", "liquor_store", "store"],
+      excludedTypes: [
+        "locality",
+        "political",
+        "route",
+        "street_address",
+        "postal_code",
+        "country",
+        "administrative_area_level_1",
+        "administrative_area_level_2",
+        "sublocality",
+      ],
       maxResultCount: 20,
+      rankPreference: "DISTANCE",
       languageCode: lang,
       locationRestriction: {
         circle: {
@@ -122,19 +134,28 @@ export async function GET(request: Request) {
     // Map Google Place results to our Store format
     const rawStores = data.places.map((place: GooglePlace, index: number) => {
       // Try to determine category based on types
-      let category = '其他';
+      let category = '一般店家';
       const types = place.types || [];
       const primaryType = place.primaryType || '';
       if (types.includes('supermarket') || types.includes('grocery_or_supermarket') || primaryType === 'supermarket') category = '超市';
       else if (types.includes('convenience_store') || primaryType === 'convenience_store') category = '超商';
+      else if (types.includes('bakery') || primaryType === 'bakery') category = '烘焙甜點';
       else if (types.includes('cafe') || primaryType === 'cafe') category = '咖啡';
       else if (types.includes('restaurant') || types.includes('food') || primaryType === 'restaurant') category = '餐飲';
-      else if (types.includes('pharmacy') || primaryType === 'pharmacy') category = '藥妝';
+      else if (types.includes('pharmacy') || types.includes('drugstore') || primaryType === 'pharmacy') category = '藥妝';
+      else if (types.includes('hospital') || types.includes('dentist') || types.includes('doctor') || primaryType === 'hospital') category = '醫療診所';
+      else if (types.includes('beauty_salon') || types.includes('hair_care') || primaryType === 'beauty_salon' || primaryType === 'hair_care') category = '美容美髮';
+      else if (types.includes('gas_station') || primaryType === 'gas_station') category = '加油站';
+      else if (types.includes('parking') || primaryType === 'parking') category = '停車場';
+      else if (types.includes('bank') || types.includes('atm') || primaryType === 'bank') category = '銀行';
+      else if (types.includes('lodging') || types.includes('hotel') || primaryType === 'lodging') category = '住宿旅遊';
       else if (types.includes('department_store') || types.includes('shopping_mall') || primaryType === 'shopping_mall') category = '百貨';
       else if (types.includes('clothing_store') || primaryType === 'clothing_store') category = '服飾';
       else if (types.includes('electronics_store') || primaryType === 'electronics_store') category = '3C';
       else if (types.includes('book_store') || primaryType === 'book_store') category = '書店';
       else if (types.includes('home_goods_store') || primaryType === 'home_goods_store') category = '生活用品';
+      else if (types.includes('pet_store') || types.includes('veterinary_care')) category = '寵物';
+      else if (types.includes('gym') || types.includes('fitness_center')) category = '運動健身';
       else if (types.includes('store') || primaryType === 'store') category = '商店';
 
       let id = place.id || `place_${index}`;

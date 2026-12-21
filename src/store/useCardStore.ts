@@ -60,6 +60,9 @@ interface CardStore {
   strategyMode: 'amount' | 'uncapped' | 'max_rate';
   spendAmount: number;
   showFeedbackUI: boolean; // 是否顯示店家與支付評價/回報介面
+  searchRadius: number; // 搜尋周圍半徑（公尺）
+  searchResultLimit: number; // 顯示最近店家數量
+  manualFloor: number | null; // 手動指定樓層（null 表示自動依 GPS 高程推算）
 
   // 聯盟行銷與推廣卡片 (Supabase 雲端動態同步)
   cloudCards: CreditCard[];
@@ -104,6 +107,9 @@ interface CardStore {
   setStrategyMode: (mode: 'amount' | 'uncapped' | 'max_rate') => void;
   setSpendAmount: (amount: number) => void;
   setShowFeedbackUI: (visible: boolean) => void;
+  setSearchRadius: (radius: number) => void;
+  setSearchResultLimit: (limit: number) => void;
+  setManualFloor: (floor: number | null) => void;
 
   // Customization actions
   updateCardDetails: (cardId: string, updates: Partial<CustomCard>) => void;
@@ -138,6 +144,9 @@ export const useCardStore = create<CardStore>()(
       strategyMode: 'amount',
       spendAmount: 500,
       showFeedbackUI: true,
+      searchRadius: 500,
+      searchResultLimit: 5,
+      manualFloor: null,
 
       feedbackMap: {},
       cardFeedbackMap: {},
@@ -352,6 +361,9 @@ export const useCardStore = create<CardStore>()(
       setStrategyMode: (mode) => set((state) => ({ strategyMode: mode, usageCount: (state.usageCount || 0) + 1 })),
       setSpendAmount: (amount) => set((state) => ({ spendAmount: amount, usageCount: (state.usageCount || 0) + 1 })),
       setShowFeedbackUI: (visible) => set({ showFeedbackUI: visible }),
+      setSearchRadius: (radius) => set({ searchRadius: Math.max(100, Math.min(5000, radius)) }),
+      setSearchResultLimit: (limit) => set({ searchResultLimit: Math.max(1, Math.min(20, limit)) }),
+      setManualFloor: (floor) => set({ manualFloor: floor }),
       setGeminiApiKey: (key) => set({ geminiApiKey: key, geminiQuotaExceeded: false }),
       setGoogleMapsApiKey: (key) => set({ googleMapsApiKey: key, googleMapsQuotaExceeded: false }),
       setUserNationality: (nationality) => set({ userNationality: nationality }),
