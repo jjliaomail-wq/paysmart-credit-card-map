@@ -1,14 +1,15 @@
 import { Store } from '@/data/mockData';
 
-const GRID_CACHE_PREFIX = 'places_grid_v1:';
+const GRID_CACHE_PREFIX = 'places_grid_v2:';
 const LAST_COORDS_KEY = 'places_last_coords_v1';
 
 export const PLACES_CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 小時
-export const GPS_DISTANCE_THRESHOLD_METERS = 80; // 位移門檻 80 公尺
+export const GPS_DISTANCE_THRESHOLD_METERS = 100; // 位移門檻 100 公尺
 export const GPS_DEBOUNCE_MS = 1000; // 防抖停留 1,000ms
 
 interface CachedGridEntry {
   stores: Store[];
+  maxRadius: number;
   timestamp: number;
 }
 
@@ -16,6 +17,7 @@ interface LastCoordsEntry {
   lat: number;
   lng: number;
   lang: string;
+  maxRadius: number;
   timestamp: number;
 }
 
@@ -28,9 +30,9 @@ export interface FetchPlacesResult {
 // 併發去重：同一網格同時只發一次請求
 const inFlightRequests = new Map<string, Promise<FetchPlacesResult>>();
 
-/** 四捨五入到小數點第 3 位（約 100 公尺網格） */
-export function getSpatialGridKey(lat: number, lng: number, lang: string, radius = 500): string {
-  return `${GRID_CACHE_PREFIX}${lat.toFixed(3)}:${lng.toFixed(3)}:${lang || 'zh-TW'}:r${radius}`;
+/** 四捨五入到小數點第 3 位（約 100 公尺網格），不包含半徑/樓層/分類 */
+export function getSpatialGridKey(lat: number, lng: number, lang: string): string {
+  return `${GRID_CACHE_PREFIX}${lat.toFixed(3)}:${lng.toFixed(3)}:${lang || 'zh-TW'}`;
 }
 
 /** Haversine 公式計算兩點距離（公尺） */
@@ -51,7 +53,12 @@ function readGridCache(key: string): CachedGridEntry | null {
     const raw = window.localStorage.getItem(key);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CachedGridEntry;
-    if (!parsed || !Array.isArray(parsed.stores) || typeof parsed.timestamp !== 'number') {
+    if (
+      !parsed ||
+      !Array.isArray(parsed.stores) ||
+      typeof parsed.timestamp !== 'number' ||
+      typeof parsed.maxRadius !== 'number'
+    ) {
       return null;
     }
     if (Date.now() - parsed.timestamp > PLACES_CACHE_TTL_MS) {
@@ -64,18 +71,17 @@ function readGridCache(key: string): CachedGridEntry | null {
   }
 }
 
-function writeGridCache(key: string, stores: Store[]): void {
+function writeGridCache(key: string, stores: Store[], maxRadius: number): void {
   if (typeof window === 'undefined') return;
   try {
-    const entry: CachedGridEntry = { stores, timestamp: Date.now() };
+    const entry: CachedGridEntry = { stores, maxRadius, timestamp: Date.now() };
     window.localStorage.setItem(key, JSON.stringify(entry));
   } catch {
-    // 若 localStorage 空間不足，清除過期快取後重試一次
     try {
       const now = Date.now();
       for (let i = window.localStorage.length - 1; i >= 0; i--) {
         const k = window.localStorage.key(i);
-        if (k && k.startsWith(GRID_CACHE_PREFIX)) {
+        if (k && (k.startsWith(GRID_CACHE_PREFIX) || k.startsWith('places_grid_v1:'))) {
           const raw = window.localStorage.getItem(k);
           if (raw) {
             const parsed = JSON.parse(raw) as CachedGridEntry;
@@ -85,7 +91,7 @@ function writeGridCache(key: string, stores: Store[]): void {
           }
         }
       }
-      window.localStorage.setItem(key, JSON.stringify({ stores, timestamp: Date.now() }));
+      window.localStorage.setItem(key, JSON.stringify({ stores, maxRadius, timestamp: Date.now() }));
     } catch {
       // 忽略儲存失敗
     }
@@ -106,25 +112,27 @@ export function getLastFetchedCoords(): LastCoordsEntry | null {
   }
 }
 
-function setLastFetchedCoords(lat: number, lng: number, lang: string): void {
+function setLastFetchedCoords(lat: number, lng: number, lang: string, maxRadius: number): void {
   if (typeof window === 'undefined') return;
   try {
-    const entry: LastCoordsEntry = { lat, lng, lang, timestamp: Date.now() };
+    const entry: LastCoordsEntry = { lat, lng, lang, maxRadius, timestamp: Date.now() };
     window.localStorage.setItem(LAST_COORDS_KEY, JSON.stringify(entry));
   } catch {
     // 忽略
   }
 }
 
-/** 判斷是否超過 80m 位移門檻（或尚無快取紀錄） */
+/** 判斷是否超過 100m 位移門檻或超出已快取半徑 */
 export function shouldFetchForMovement(lat: number, lng: number, lang: string, radius = 500): boolean {
-  const gridKey = getSpatialGridKey(lat, lng, lang, radius);
-  if (readGridCache(gridKey)) {
-    // 該網格已有有效快取，交由 fetchNearbyStoresCached 直接命中快取（零 API 呼叫）
-    return true;
+  const gridKey = getSpatialGridKey(lat, lng, lang);
+  const cached = readGridCache(gridKey);
+  if (cached && radius <= cached.maxRadius) {
+    // 該網格已有涵蓋此半徑的有效快取（零 API 呼叫）
+    return false;
   }
   const last = getLastFetchedCoords();
   if (!last || last.lang !== lang) return true;
+  if (radius > (last.maxRadius || 500)) return true;
   return calculateDistanceMeters(last.lat, last.lng, lat, lng) > GPS_DISTANCE_THRESHOLD_METERS;
 }
 
@@ -138,29 +146,30 @@ export async function fetchNearbyStoresCached(params: {
 }): Promise<FetchPlacesResult> {
   const { lat, lng, lang, radius = 500, apiKey, forceRefresh = false } = params;
   const effectiveLang = lang || 'zh-TW';
-  const gridKey = getSpatialGridKey(lat, lng, effectiveLang, radius);
+  const gridKey = getSpatialGridKey(lat, lng, effectiveLang);
 
   if (!forceRefresh) {
     const cached = readGridCache(gridKey);
-    if (cached) {
+    if (cached && radius <= cached.maxRadius) {
       return { stores: cached.stores, fromCache: true, quotaExceeded: false };
     }
 
-    // 若與上次實際呼叫座標距離 <= 80m 且上次網格快取仍有效，直接沿用
+    // 若與上次實際呼叫座標距離 <= 100m 且上次快取半徑 >= 需求半徑，直接沿用（縮小半徑不發 API）
     const last = getLastFetchedCoords();
-    if (last && last.lang === effectiveLang) {
+    if (last && last.lang === effectiveLang && radius <= (last.maxRadius || 500)) {
       const dist = calculateDistanceMeters(last.lat, last.lng, lat, lng);
       if (dist <= GPS_DISTANCE_THRESHOLD_METERS) {
-        const lastKey = getSpatialGridKey(last.lat, last.lng, last.lang, radius);
+        const lastKey = getSpatialGridKey(last.lat, last.lng, last.lang);
         const lastCached = readGridCache(lastKey);
-        if (lastCached) {
+        if (lastCached && radius <= lastCached.maxRadius) {
           return { stores: lastCached.stores, fromCache: true, quotaExceeded: false };
         }
       }
     }
   }
 
-  const existing = inFlightRequests.get(gridKey);
+  const inFlightKey = `${gridKey}:r${radius}`;
+  const existing = inFlightRequests.get(inFlightKey);
   if (existing && !forceRefresh) {
     return existing;
   }
@@ -170,23 +179,25 @@ export async function fetchNearbyStoresCached(params: {
       const apiKeyParam = apiKey ? `&apiKey=${encodeURIComponent(apiKey)}` : '';
       const langParam = `&lang=${encodeURIComponent(effectiveLang)}`;
       const radiusParam = `&radius=${encodeURIComponent(String(radius))}`;
-      const res = await fetch(`/api/places?lat=${lat}&lng=${lng}${radiusParam}${apiKeyParam}${langParam}`);
+      const forceParam = forceRefresh ? '&forceRefresh=1' : '';
+      const res = await fetch(`/api/places?lat=${lat}&lng=${lng}${radiusParam}${apiKeyParam}${langParam}${forceParam}`);
       const data = await res.json();
       const quotaExceeded = Boolean(data.isQuotaExceeded || res.status === 429);
       const stores: Store[] = Array.isArray(data.stores) ? data.stores : [];
 
       if (res.ok && !quotaExceeded && stores.length > 0) {
-        writeGridCache(gridKey, stores);
-        setLastFetchedCoords(lat, lng, effectiveLang);
+        const prev = readGridCache(gridKey);
+        const nextMaxRadius = forceRefresh ? radius : Math.max(prev?.maxRadius ?? 0, radius);
+        writeGridCache(gridKey, stores, nextMaxRadius);
+        setLastFetchedCoords(lat, lng, effectiveLang, nextMaxRadius);
       }
 
       return { stores, fromCache: false, quotaExceeded };
     } finally {
-      inFlightRequests.delete(gridKey);
+      inFlightRequests.delete(inFlightKey);
     }
   })();
 
-  inFlightRequests.set(gridKey, requestPromise);
+  inFlightRequests.set(inFlightKey, requestPromise);
   return requestPromise;
 }
-

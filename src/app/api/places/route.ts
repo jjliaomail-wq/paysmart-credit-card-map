@@ -10,6 +10,28 @@ interface GooglePlace {
   types?: string[];
 }
 
+interface RawStoreEntry {
+  id: string;
+  name: string;
+  category: string;
+  lat: number;
+  lng: number;
+  address: string;
+}
+
+interface ServerGridCacheEntry {
+  rawStores: RawStoreEntry[];
+  maxRadius: number;
+  timestamp: number;
+}
+
+const SERVER_GRID_CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 小時
+const serverGridCache = new Map<string, ServerGridCacheEntry>();
+
+function getServerGridKey(lat: number, lng: number): string {
+  return `${lat.toFixed(3)}:${lng.toFixed(3)}`;
+}
+
 export async function GET(request: Request) {
   // IP 速率限制保護（每分鐘單一 IP 最多 15 次）
   const rateLimit = checkRateLimit(request, { limit: 15, windowMs: 60 * 1000 });
@@ -35,9 +57,27 @@ export async function GET(request: Request) {
   const radius = searchParams.get('radius') || '500'; // Default 500m
   const clientApiKey = searchParams.get('apiKey');
   const lang = searchParams.get('lang') || 'zh-TW';
+  const forceRefresh = searchParams.get('forceRefresh') === '1';
 
   if (!lat || !lng) {
     return NextResponse.json({ error: 'Missing lat or lng' }, { status: 400 });
+  }
+
+  const latNum = parseFloat(lat);
+  const lngNum = parseFloat(lng);
+  const radiusNum = parseFloat(radius) || 500.0;
+  if (Number.isNaN(latNum) || Number.isNaN(lngNum)) {
+    return NextResponse.json({ error: 'Invalid lat or lng' }, { status: 400 });
+  }
+
+  // 後端座標網格快取（小數第 3 位, TTL 12 小時；不含樓層與分類）
+  const serverGridKey = getServerGridKey(latNum, lngNum);
+  if (!forceRefresh) {
+    const cached = serverGridCache.get(serverGridKey);
+    if (cached && Date.now() - cached.timestamp <= SERVER_GRID_CACHE_TTL_MS && radiusNum <= cached.maxRadius) {
+      const stores = cached.rawStores.map((s) => getLocalizedStore(s, lang));
+      return NextResponse.json({ stores, cached: true });
+    }
   }
 
   const apiKey = clientApiKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
@@ -185,6 +225,15 @@ export async function GET(request: Request) {
         lng: place.location?.longitude || 0,
         address: ''
       };
+    });
+
+    // 寫入後端網格快取（12 小時，保留涵蓋的最大半徑）
+    const prevServerCache = serverGridCache.get(serverGridKey);
+    const nextMaxRadius = forceRefresh ? radiusNum : Math.max(prevServerCache?.maxRadius ?? 0, radiusNum);
+    serverGridCache.set(serverGridKey, {
+      rawStores,
+      maxRadius: nextMaxRadius,
+      timestamp: Date.now(),
     });
 
     // Apply customer nationality localization

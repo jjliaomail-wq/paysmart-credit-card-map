@@ -144,19 +144,39 @@ export default function LocationPage() {
   const onLoad = useCallback((m: google.maps.Map) => setMap(m), []);
   const onUnmount = useCallback(() => setMap(null), []);
 
-  // 本地即時類別篩選（不額外發送 Google Places API 請求）
+  // 本地即時篩選：半徑縮減、家數(含同距離)、15種分類全部在記憶體完成（零 Google API 呼叫）
   const displayedStores = useMemo(() => {
-    if (!activeCategory) return fetchedStores;
+    const refLat = userLocation?.lat ?? currentLocation?.lat ?? defaultCenter.lat;
+    const refLng = userLocation?.lng ?? currentLocation?.lng ?? defaultCenter.lng;
+    const distances = fetchedStores.map((store) => ({
+      store,
+      distance: getDistance(refLat, refLng, store.lat, store.lng),
+    }));
+    distances.sort((a, b) => a.distance - b.distance);
+
+    const radiusKm = (searchRadius || 500) / 1000;
+    const withinRadius = distances.filter((d) => d.distance <= radiusKm);
+    const pool = withinRadius.length > 0 ? withinRadius : distances;
+
+    const limit = Math.max(1, searchResultLimit || 5);
+    let sliced = pool;
+    if (pool.length > limit) {
+      const cutoffMeters = Math.round(pool[limit - 1].distance * 1000);
+      sliced = pool.filter((d, idx) => idx < limit || Math.round(d.distance * 1000) <= cutoffMeters);
+    }
+    const baseStores = sliced.map((d) => d.store);
+
+    if (!activeCategory) return baseStores;
     const cat = QUICK_CATEGORIES.find((c) => c.keyword === activeCategory);
-    if (!cat) return fetchedStores;
-    const filtered = fetchedStores.filter((s) => {
+    if (!cat) return baseStores;
+    const filtered = baseStores.filter((s) => {
       const catMatch = cat.matchCategories.includes(s.category);
       const nameLower = s.name.toLowerCase();
       const kwMatch = cat.matchKeywords.some((kw) => nameLower.includes(kw));
       return catMatch || kwMatch;
     });
-    return filtered.length > 0 ? filtered : fetchedStores;
-  }, [fetchedStores, activeCategory]);
+    return filtered.length > 0 ? filtered : baseStores;
+  }, [fetchedStores, activeCategory, userLocation, currentLocation, searchRadius, searchResultLimit]);
 
   const bestCards = useMemo<EvaluatedReward[]>(() => {
     if (!selectedStore) return [];
@@ -205,13 +225,7 @@ export default function LocationPage() {
       else stores = stores.map((s) => getLocalizedStore(s, userNationality));
       const distances = stores.map((store) => ({ store, distance: getDistance(lat, lng, store.lat, store.lng) }));
       distances.sort((a, b) => a.distance - b.distance);
-      const limit = Math.max(1, searchResultLimit || 5);
-      let sliced = distances;
-      if (distances.length > limit) {
-        const cutoffMeters = Math.round(distances[limit - 1].distance * 1000);
-        sliced = distances.filter((d, idx) => idx < limit || Math.round(d.distance * 1000) <= cutoffMeters);
-      }
-      const sorted = sliced.map((d) => d.store);
+      const sorted = distances.map((d) => d.store);
       setFetchedStores(sorted);
 
       // 若有 pending store，自動選中

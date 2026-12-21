@@ -515,11 +515,15 @@ export default function Home() {
 
     distances.sort((a, b) => a.distance - b.distance);
 
+    const radiusKm = (searchRadius || 500) / 1000;
+    const withinRadius = distances.filter(d => d.distance <= radiusKm);
+    const pool = withinRadius.length > 0 ? withinRadius : distances;
+
     const limit = Math.max(1, searchResultLimit || 5);
-    let sliced = distances;
-    if (distances.length > limit) {
-      const cutoffMeters = Math.round(distances[limit - 1].distance * 1000);
-      sliced = distances.filter((d, idx) => idx < limit || Math.round(d.distance * 1000) <= cutoffMeters);
+    let sliced = pool;
+    if (pool.length > limit) {
+      const cutoffMeters = Math.round(pool[limit - 1].distance * 1000);
+      sliced = pool.filter((d, idx) => idx < limit || Math.round(d.distance * 1000) <= cutoffMeters);
     }
 
     return sliced.map(d => {
@@ -537,7 +541,7 @@ export default function Home() {
         bestCards
       };
     });
-  }, [nearbyStores, ownedCardIds, ownedPaymentMethods, customCards, strategyMode, spendAmount, currentLocation, searchResultLimit]);
+  }, [nearbyStores, ownedCardIds, ownedPaymentMethods, customCards, strategyMode, spendAmount, currentLocation, searchResultLimit, searchRadius]);
 
 
   const availableCategories = Array.from(new Set(recommendations.map(r => r.store.category)));
