@@ -10,6 +10,19 @@ import {
   CloudFeedbackSummary,
   StoreCashAlert,
 } from '@/lib/supabase/sync';
+import {
+  SyncableSettings,
+  extractSyncableSettings,
+  fetchCloudUserSettings,
+  upsertCloudUserSettings,
+} from '@/lib/supabase/settingsSync';
+
+export interface AuthUser {
+  id: string;
+  email: string | null;
+}
+
+export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
 export interface CustomCard extends CreditCard {
   selectedPlan?: string;
@@ -83,6 +96,18 @@ interface CardStore {
   feedbackMap: Record<string, StoreFeedback>; // 店家反饋 (讚/倒讚與原因)
   cardFeedbackMap: Record<string, CardFeedback>; // 信用卡反饋 (讚/倒讚與原因)
 
+  // 帳號登入與跨平台設定同步 (選用登入)
+  authUser: AuthUser | null;
+  syncStatus: SyncStatus;
+  lastSyncedAt: number | null;
+  syncError: string | null;
+  settingsUpdatedAt: number;
+  setAuthUser: (user: AuthUser | null) => void;
+  setSyncState: (patch: Partial<Pick<CardStore, 'syncStatus' | 'lastSyncedAt' | 'syncError'>>) => void;
+  bumpSettingsUpdatedAt: () => void;
+  applyCloudSettings: (settings: Partial<SyncableSettings>, updatedAt: number) => void;
+  syncWithCloud: (mode?: 'auto' | 'push' | 'pull') => Promise<void>;
+
   recordPageView: () => void;
   recordUsage: () => void;
   setStoreFeedback: (storeId: string, type: 'up' | 'down', reason?: string, detail?: string, storeName?: string) => void;
@@ -152,6 +177,88 @@ export const useCardStore = create<CardStore>()(
       cardFeedbackMap: {},
       pageViewCount: 1,
       usageCount: 0,
+
+      authUser: null,
+      syncStatus: 'idle',
+      lastSyncedAt: null,
+      syncError: null,
+      settingsUpdatedAt: 0,
+
+      setAuthUser: (user) => set((state) => ({
+        authUser: user,
+        ...(user ? {} : { syncStatus: 'idle', syncError: null }),
+        // 若剛登出，保留本機設定即可
+        ...(user && state.authUser?.id !== user.id ? { syncStatus: 'idle', syncError: null } : {}),
+      })),
+
+      setSyncState: (patch) => set(patch),
+
+      bumpSettingsUpdatedAt: () => set({ settingsUpdatedAt: Date.now() }),
+
+      applyCloudSettings: (settings, updatedAt) => set((state) => ({
+        ownedCardIds: Array.isArray(settings.ownedCardIds) ? settings.ownedCardIds : state.ownedCardIds,
+        ownedPaymentMethods: Array.isArray(settings.ownedPaymentMethods)
+          ? settings.ownedPaymentMethods
+          : state.ownedPaymentMethods,
+        customPaymentMethods: Array.isArray(settings.customPaymentMethods)
+          ? settings.customPaymentMethods
+          : state.customPaymentMethods,
+        customCards: settings.customCards && typeof settings.customCards === 'object'
+          ? settings.customCards
+          : state.customCards,
+        userNationality: typeof settings.userNationality === 'string'
+          ? settings.userNationality
+          : state.userNationality,
+        strategyMode: settings.strategyMode || state.strategyMode,
+        spendAmount: typeof settings.spendAmount === 'number' ? settings.spendAmount : state.spendAmount,
+        showFeedbackUI: typeof settings.showFeedbackUI === 'boolean'
+          ? settings.showFeedbackUI
+          : state.showFeedbackUI,
+        searchRadius: typeof settings.searchRadius === 'number' ? settings.searchRadius : state.searchRadius,
+        searchResultLimit: typeof settings.searchResultLimit === 'number'
+          ? settings.searchResultLimit
+          : state.searchResultLimit,
+        manualFloor: settings.manualFloor !== undefined ? settings.manualFloor : state.manualFloor,
+        exploredStores: Array.isArray(settings.exploredStores)
+          ? settings.exploredStores
+          : state.exploredStores,
+        settingsUpdatedAt: updatedAt,
+      })),
+
+      syncWithCloud: async (mode = 'auto') => {
+        const user = get().authUser;
+        if (!user) return;
+        set({ syncStatus: 'syncing', syncError: null });
+        try {
+          const cloud = await fetchCloudUserSettings(user.id);
+          const current = get();
+
+          if (mode === 'push' || !cloud || (mode === 'auto' && current.settingsUpdatedAt > cloud.updatedAt)) {
+            const uploadedAt = await upsertCloudUserSettings(user.id, extractSyncableSettings(current));
+            set({
+              settingsUpdatedAt: uploadedAt,
+              lastSyncedAt: uploadedAt,
+              syncStatus: 'synced',
+              syncError: null,
+            });
+            return;
+          }
+
+          if (mode === 'pull' || current.settingsUpdatedAt === 0 || cloud.updatedAt >= current.settingsUpdatedAt) {
+            get().applyCloudSettings(cloud.settings, cloud.updatedAt);
+            set({
+              lastSyncedAt: Date.now(),
+              syncStatus: 'synced',
+              syncError: null,
+            });
+          }
+        } catch (err) {
+          set({
+            syncStatus: 'error',
+            syncError: err instanceof Error ? err.message : '雲端同步失敗',
+          });
+        }
+      },
 
       // 聯盟推廣卡與雲端卡預設以本地 mockCards 為初始 fallback
       cloudCards: mockCards,
@@ -631,6 +738,22 @@ export const useCardStore = create<CardStore>()(
     }),
     {
       name: 'card-store',
+      partialize: (state) => {
+        const {
+          authUser: _authUser,
+          syncStatus: _syncStatus,
+          lastSyncedAt: _lastSyncedAt,
+          syncError: _syncError,
+          isPromotedLoading: _isPromotedLoading,
+          ...persisted
+        } = state;
+        void _authUser;
+        void _syncStatus;
+        void _lastSyncedAt;
+        void _syncError;
+        void _isPromotedLoading;
+        return persisted;
+      },
     }
   )
 );

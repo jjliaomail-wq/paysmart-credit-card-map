@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCardStore } from "@/store/useCardStore";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { NATIONALITY_OPTIONS } from "@/utils/storeLocalization";
 import {
   ArrowLeft,
@@ -17,7 +18,12 @@ import {
   Eye,
   EyeOff,
   CheckCircle2,
-  RefreshCw
+  RefreshCw,
+  Cloud,
+  CloudOff,
+  LogIn,
+  LogOut,
+  User
 } from "lucide-react";
 import Link from "next/link";
 
@@ -43,8 +49,14 @@ export default function ProfilePage() {
     setSearchResultLimit,
     manualFloor,
     setManualFloor,
+    authUser,
+    syncStatus,
+    lastSyncedAt,
+    syncError,
+    syncWithCloud,
   } = useCardStore();
 
+  const supabaseReady = isSupabaseConfigured();
   const [inputGeminiKey, setInputGeminiKey] = useState(geminiApiKey || "");
   const [inputMapsKey, setInputMapsKey] = useState(googleMapsApiKey || "");
   const [showGeminiKey, setShowGeminiKey] = useState(false);
@@ -54,6 +66,28 @@ export default function ProfilePage() {
   const [geminiTestMsg, setGeminiTestMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [testingMaps, setTestingMaps] = useState(false);
   const [mapsTestMsg, setMapsTestMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  useEffect(() => {
+    setInputGeminiKey(geminiApiKey || "");
+  }, [geminiApiKey]);
+
+  useEffect(() => {
+    setInputMapsKey(googleMapsApiKey || "");
+  }, [googleMapsApiKey]);
+
+  const handleLogout = async () => {
+    const supabase = createClient();
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    triggerSavedNotice("已登出帳號，目前切換為本機模式（設定仍保留於本機）");
+  };
+
+  const handleSyncNow = async () => {
+    await syncWithCloud('auto');
+    if (useCardStore.getState().syncStatus === 'synced') {
+      triggerSavedNotice("已與雲端完成跨平台設定同步！");
+    }
+  };
 
   const handleSaveGeminiKey = () => {
     const trimmed = inputGeminiKey.trim();
@@ -184,6 +218,107 @@ export default function ProfilePage() {
           </div>
         </div>
       )}
+
+      {/* 0. 帳號與跨平台同步 (選用登入) */}
+      <div className="bg-card border border-border rounded-2xl p-5 shadow-sm mb-6">
+        <div className="flex items-start justify-between gap-3 mb-3">
+          <div className="flex items-center gap-2">
+            {authUser ? (
+              <Cloud className="w-5 h-5 text-emerald-500" />
+            ) : (
+              <CloudOff className="w-5 h-5 text-muted-foreground" />
+            )}
+            <h2 className="font-bold text-lg">帳號與跨平台同步</h2>
+          </div>
+          <span
+            className={`text-[11px] font-bold px-2.5 py-1 rounded-full ${
+              authUser
+                ? syncStatus === 'error'
+                  ? 'bg-destructive/10 text-destructive'
+                  : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                : 'bg-muted text-muted-foreground'
+            }`}
+          >
+            {authUser
+              ? syncStatus === 'syncing'
+                ? '同步中...'
+                : syncStatus === 'error'
+                ? '同步失敗'
+                : '雲端同步已啟用'
+              : '本機模式（未登入）'}
+          </span>
+        </div>
+
+        {authUser ? (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2.5 p-3 rounded-xl bg-muted/50 border border-border/60">
+              <User className="w-4 h-4 text-primary flex-shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-muted-foreground">目前登入帳號</p>
+                <p className="text-sm font-bold text-foreground truncate">{authUser.email || authUser.id}</p>
+              </div>
+              {lastSyncedAt && (
+                <span className="text-[11px] text-muted-foreground whitespace-nowrap">
+                  上次同步：{new Date(lastSyncedAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              )}
+            </div>
+
+            {syncError && (
+              <p className="text-xs text-destructive bg-destructive/10 border border-destructive/20 rounded-xl px-3 py-2">
+                同步錯誤：{syncError}
+              </p>
+            )}
+
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              您的信用卡、支付方式、語系與搜尋偏好已自動同步，於其他裝置登入相同帳號即可套用相同設定。
+            </p>
+            <p className="text-[11px] text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2 leading-relaxed">
+              安全提醒：為避免金鑰外洩風險，個人 API Key（Gemini / Google Maps）僅儲存在本機瀏覽器、不會上傳至雲端；切換或轉移到新裝置時，請於下方重新輸入您的金鑰。
+            </p>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleSyncNow}
+                disabled={syncStatus === 'syncing'}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-primary/10 text-primary hover:bg-primary/15 text-xs font-bold transition-colors disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
+                立即同步
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border hover:bg-muted text-xs font-bold text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                登出（改用本機模式）
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              您可以選擇不登入直接使用（設定僅保存在目前瀏覽器）；若登入帳號，系統會自動將您的卡片、支付方式與搜尋偏好同步至雲端，跨手機與電腦皆可使用相同設定（API 金鑰基於安全僅保留於各裝置本機，轉移裝置時需自行重新設定）。
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:opacity-90 transition-opacity"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                登入 / 註冊以跨平台同步
+              </Link>
+              {!supabaseReady && (
+                <span className="text-[11px] text-amber-600 dark:text-amber-400">
+                  （需先設定 Supabase 環境變數）
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* 1. 客戶國籍與語系設定 */}
       <div className="bg-card border border-border rounded-2xl p-5 shadow-sm mb-6">
