@@ -6,7 +6,7 @@ import { useCardStore } from "@/store/useCardStore";
 import { mockStores, mockCards, Store, mobilePayments } from "@/data/mockData";
 import { getBestCardsForStore, getPromotedCardRecommendation, getMergedCards, EvaluatedReward, PromotedCardRecommendation } from "@/utils/cardUtils";
 import { getLocalizedStore } from "@/utils/storeLocalization";
-import { fetchNearbyStoresCached, shouldFetchForMovement, GPS_DEBOUNCE_MS } from "@/lib/placesCache";
+import { fetchNearbyStoresCached, shouldFetchForMovement, getStoreStalenessInfo, GPS_DEBOUNCE_MS } from "@/lib/placesCache";
 import { ArrowLeft, MapPin, Navigation, Info, AlertTriangle, Trash2, CheckCircle2, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { CardAvatar } from "@/components/ui/CardAvatar";
@@ -532,8 +532,8 @@ export default function LocationPage() {
             type="button"
             onClick={() => setManualFloor(null)}
             className={`flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-bold border transition-all ${manualFloor === null
-                ? "bg-primary text-primary-foreground border-primary"
-                : "bg-card border-border text-muted-foreground hover:text-foreground"
+              ? "bg-primary text-primary-foreground border-primary"
+              : "bg-card border-border text-muted-foreground hover:text-foreground"
               }`}
           >
             自動
@@ -544,8 +544,8 @@ export default function LocationPage() {
               type="button"
               onClick={() => setManualFloor(f)}
               className={`flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-bold border transition-all ${manualFloor === f
-                  ? "bg-primary text-primary-foreground border-primary"
-                  : "bg-card border-border text-muted-foreground hover:text-foreground"
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-card border-border text-muted-foreground hover:text-foreground"
                 }`}
             >
               {f < 0 ? `B${Math.abs(f)}` : `${f}F`}
@@ -608,287 +608,295 @@ export default function LocationPage() {
               <MapPin className="w-8 h-8 mb-2 opacity-50" />
               <p>點擊地圖上的圓點，查看推薦信用卡</p>
             </div>
-          ) : (
-            <div className="space-y-4">
-              <div className="flex items-center gap-2 pb-2 border-b">
-                {/* 探索狀態圓點 */}
-                <div
-                  className="w-3 h-3 rounded-full flex-shrink-0 ring-2 ring-background shadow-sm"
-                  style={{ background: getCategoryColor(selectedStore.category) }}
-                />
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <h2 className="text-xl font-bold truncate">{selectedStore.name}</h2>
-                    <StoreRatingBadge storeId={selectedStore.id} storeName={selectedStore.name} />
-                  </div>
-                  <p className="text-sm text-muted-foreground">{selectedStore.category}</p>
-                </div>
-                {exploredIdSet.has(selectedStore.id) && (
-                  <span className="text-[10px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-full font-bold flex-shrink-0">
-                    ✓ 已探索
-                  </span>
-                )}
-              </div>
-
-              {ownedCardIds.length === 0 ? (
-                <div className="p-4 bg-primary/5 rounded-2xl border border-primary/20 flex items-start gap-3">
-                  <Info className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-sm font-medium text-primary">您尚未設定持有的信用卡</p>
-                    <Link href="/dashboard" className="text-sm underline text-primary/80">前往「我的錢包」設定</Link>
-                  </div>
-                </div>
-              ) : bestCards.length > 0 ? (
-                <div className="flex flex-col gap-3">
-                  <h3 className="font-medium text-sm text-muted-foreground">為您推薦最佳支付組合</h3>
-
-                  {/* 社群回報「僅收現金 / 不可刷卡」警示條（所有人可見） */}
-                  {(() => {
-                    const cashAlert = storeCashAlerts[selectedStore.id];
-                    const hasLocalCashReport = Object.entries(feedbackMap).some(
-                      ([k, v]) =>
-                        (k === selectedStore.id || k.startsWith(`${selectedStore.id}::`)) &&
-                        v.type === "down" &&
-                        Boolean(v.reason && (v.reason.includes("不可用信用卡") || v.reason.includes("只收現金")))
-                    );
-                    const cashFirst = isHighCashOnlyRatio(cashAlert, hasLocalCashReport);
-                    return (
-                      <>
-                        <StoreCashAlertBanner
-                          storeId={selectedStore.id}
-                          cashAlert={cashAlert}
-                          hasLocalCashReport={hasLocalCashReport}
-                        />
-                        {cashFirst && <CashFirstRankingCard cashAlert={cashAlert} />}
-                      </>
-                    );
-                  })()}
-
-                  {/* 若在「推薦更強神卡」模式下且手頭卡片已是市場最高，正面提示使用者不用多辦卡 */}
-                  {strategyMode === 'max_rate' && !promotedCard && bestCards.length > 0 && (
-                    <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2.5 text-emerald-800 dark:text-emerald-300 shadow-2xs">
-                      <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
-                      <div className="text-xs">
-                        <span className="font-extrabold text-sm">🎉 不用多辦卡，你的卡已經夠用了！</span>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">
-                          您現有卡片回饋（{bestCards[0]?.rewardInfo.totalRate.toFixed(1)}%）已是市場最高，無需額外申辦。
-                        </p>
-                      </div>
+          ) : (() => {
+            const selectedStaleness = getStoreStalenessInfo(selectedStore.updatedAt);
+            return (
+              <div className="space-y-4" style={selectedStaleness.isStale ? { opacity: selectedStaleness.opacity } : undefined}>
+                <div className="flex items-center gap-2 pb-2 border-b">
+                  {/* 探索狀態圓點 */}
+                  <div
+                    className="w-3 h-3 rounded-full flex-shrink-0 ring-2 ring-background shadow-sm"
+                    style={{ background: getCategoryColor(selectedStore.category) }}
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="text-xl font-bold truncate">{selectedStore.name}</h2>
+                      <StoreRatingBadge storeId={selectedStore.id} storeName={selectedStore.name} />
+                      {selectedStaleness.isStale && (
+                        <span className="text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full">
+                          🕒 {selectedStaleness.monthsOld} 個月前資料
+                        </span>
+                      )}
                     </div>
+                    <p className="text-sm text-muted-foreground">{selectedStore.category}</p>
+                  </div>
+                  {exploredIdSet.has(selectedStore.id) && (
+                    <span className="text-[10px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-full font-bold flex-shrink-0">
+                      ✓ 已探索
+                    </span>
                   )}
+                </div>
 
-                  {/* 若市場推廣卡回饋高於持有卡，優先顯示推薦申辦選項；若被回報不可用則移到最後並變色 */}
-                  {promotedCard && (() => {
-                    const pMethod = promotedCard.bestReward.paymentMethod || 'physical';
-                    const pLabel = mobilePayments.find(m => m.id === pMethod)?.name || '實體卡';
-                    const pKey = makePaymentFeedbackKey(selectedStore.id, promotedCard.card.id, pMethod);
-                    const pUnusable = isPaymentOptionUnusable({
-                      storeId: selectedStore.id,
-                      cardId: promotedCard.card.id,
-                      paymentMethod: pMethod,
-                      cloudStats: cloudFeedbackByTarget[pKey],
-                      localFeedback: feedbackMap[pKey],
-                    });
-                    const applyUrl = promotedCard.card.affiliateUrl || promotedCard.card.officialUrl;
-                    return (
-                      <div
-                        className={`flex items-start p-3.5 border-2 rounded-2xl shadow-xs gap-3.5 transition-all group ${pUnusable
+                {ownedCardIds.length === 0 ? (
+                  <div className="p-4 bg-primary/5 rounded-2xl border border-primary/20 flex items-start gap-3">
+                    <Info className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-sm font-medium text-primary">您尚未設定持有的信用卡</p>
+                      <Link href="/dashboard" className="text-sm underline text-primary/80">前往「我的錢包」設定</Link>
+                    </div>
+                  </div>
+                ) : bestCards.length > 0 ? (
+                  <div className="flex flex-col gap-3">
+                    <h3 className="font-medium text-sm text-muted-foreground">為您推薦最佳支付組合</h3>
+
+                    {/* 社群回報「僅收現金 / 不可刷卡」警示條（所有人可見） */}
+                    {(() => {
+                      const cashAlert = storeCashAlerts[selectedStore.id];
+                      const hasLocalCashReport = Object.entries(feedbackMap).some(
+                        ([k, v]) =>
+                          (k === selectedStore.id || k.startsWith(`${selectedStore.id}::`)) &&
+                          v.type === "down" &&
+                          Boolean(v.reason && (v.reason.includes("不可用信用卡") || v.reason.includes("只收現金")))
+                      );
+                      const cashFirst = isHighCashOnlyRatio(cashAlert, hasLocalCashReport);
+                      return (
+                        <>
+                          <StoreCashAlertBanner
+                            storeId={selectedStore.id}
+                            cashAlert={cashAlert}
+                            hasLocalCashReport={hasLocalCashReport}
+                          />
+                          {cashFirst && <CashFirstRankingCard cashAlert={cashAlert} />}
+                        </>
+                      );
+                    })()}
+
+                    {/* 若在「推薦更強神卡」模式下且手頭卡片已是市場最高，正面提示使用者不用多辦卡 */}
+                    {strategyMode === 'max_rate' && !promotedCard && bestCards.length > 0 && (
+                      <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-center gap-2.5 text-emerald-800 dark:text-emerald-300 shadow-2xs">
+                        <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
+                        <div className="text-xs">
+                          <span className="font-extrabold text-sm">🎉 不用多辦卡，你的卡已經夠用了！</span>
+                          <p className="text-[11px] text-muted-foreground mt-0.5">
+                            您現有卡片回饋（{bestCards[0]?.rewardInfo.totalRate.toFixed(1)}%）已是市場最高，無需額外申辦。
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 若市場推廣卡回饋高於持有卡，優先顯示推薦申辦選項；若被回報不可用則移到最後並變色 */}
+                    {promotedCard && (() => {
+                      const pMethod = promotedCard.bestReward.paymentMethod || 'physical';
+                      const pLabel = mobilePayments.find(m => m.id === pMethod)?.name || '實體卡';
+                      const pKey = makePaymentFeedbackKey(selectedStore.id, promotedCard.card.id, pMethod);
+                      const pUnusable = isPaymentOptionUnusable({
+                        storeId: selectedStore.id,
+                        cardId: promotedCard.card.id,
+                        paymentMethod: pMethod,
+                        cloudStats: cloudFeedbackByTarget[pKey],
+                        localFeedback: feedbackMap[pKey],
+                      });
+                      const applyUrl = promotedCard.card.affiliateUrl || promotedCard.card.officialUrl;
+                      return (
+                        <div
+                          className={`flex items-start p-3.5 border-2 rounded-2xl shadow-xs gap-3.5 transition-all group ${pUnusable
                             ? 'order-last bg-rose-500/10 border-rose-400/60 opacity-75 dark:bg-rose-950/30 dark:border-rose-700/60'
                             : 'border-amber-400/80 bg-gradient-to-r from-amber-500/10 via-orange-500/5 to-primary/5 hover:border-amber-500'
-                          }`}
-                      >
-                        <div className={`w-16 h-10 rounded-md bg-muted overflow-hidden flex-shrink-0 border ${pUnusable ? 'grayscale border-border/60' : 'border-amber-300/60'}`}>
-                          <CardAvatar bank={promotedCard.card.bank} name={promotedCard.card.name} imageUrl={promotedCard.card.imageUrl} />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex justify-between items-start gap-2">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold text-white flex-shrink-0 ${pUnusable ? 'bg-rose-600' : 'bg-gradient-to-r from-amber-500 to-orange-500'}`}>
-                                {pUnusable ? '⛔ 不可用' : '#1 推薦神卡'}
-                              </span>
-                              <h4 className={`font-bold text-sm leading-tight truncate ${pUnusable ? 'line-through text-rose-700 dark:text-rose-300' : ''}`}>{promotedCard.card.name}</h4>
+                            }`}
+                        >
+                          <div className={`w-16 h-10 rounded-md bg-muted overflow-hidden flex-shrink-0 border ${pUnusable ? 'grayscale border-border/60' : 'border-amber-300/60'}`}>
+                            <CardAvatar bank={promotedCard.card.bank} name={promotedCard.card.name} imageUrl={promotedCard.card.imageUrl} />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex justify-between items-start gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className={`px-1.5 py-0.5 rounded-full text-[9px] font-extrabold text-white flex-shrink-0 ${pUnusable ? 'bg-rose-600' : 'bg-gradient-to-r from-amber-500 to-orange-500'}`}>
+                                  {pUnusable ? '⛔ 不可用' : '#1 推薦神卡'}
+                                </span>
+                                <h4 className={`font-bold text-sm leading-tight truncate ${pUnusable ? 'line-through text-rose-700 dark:text-rose-300' : ''}`}>{promotedCard.card.name}</h4>
+                              </div>
+                              {!pUnusable && (
+                                <span className="inline-block px-2 py-0.5 text-xs font-extrabold rounded-full bg-gradient-to-r from-orange-500 to-rose-500 text-white flex-shrink-0">
+                                  {promotedCard.bestReward.totalRate.toFixed(1)}%
+                                </span>
+                              )}
                             </div>
-                            {!pUnusable && (
-                              <span className="inline-block px-2 py-0.5 text-xs font-extrabold rounded-full bg-gradient-to-r from-orange-500 to-rose-500 text-white flex-shrink-0">
-                                {promotedCard.bestReward.totalRate.toFixed(1)}%
+                            <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                              <span className="text-[10px] font-bold text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-900/50 px-1.5 py-0.5 rounded-full">
+                                比持卡多出 +{promotedCard.rateDiff}%
                               </span>
+                              {promotedCard.bestReward.requiredPlan && (
+                                <span className="text-[10px] text-muted-foreground bg-background px-1.5 py-0.5 rounded border border-border">
+                                  {promotedCard.bestReward.requiredPlan}方案
+                                </span>
+                              )}
+                              {!pUnusable && applyUrl && (
+                                <a
+                                  href={applyUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-[11px] text-primary font-bold underline hover:opacity-80 ml-auto"
+                                >
+                                  前往申辦 →
+                                </a>
+                              )}
+                            </div>
+                            {promotedCard.card.promoHighlight && (
+                              <p className="text-[11px] text-muted-foreground mt-1 truncate">
+                                ✨ {promotedCard.card.promoHighlight}
+                              </p>
                             )}
+                            <PaymentVoteControls
+                              storeId={selectedStore.id}
+                              storeName={selectedStore.name}
+                              cardId={promotedCard.card.id}
+                              cardName={promotedCard.card.name}
+                              paymentMethod={pMethod}
+                              paymentLabel={pLabel}
+                            />
                           </div>
-                          <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                            <span className="text-[10px] font-bold text-amber-800 dark:text-amber-200 bg-amber-100 dark:bg-amber-900/50 px-1.5 py-0.5 rounded-full">
-                              比持卡多出 +{promotedCard.rateDiff}%
-                            </span>
-                            {promotedCard.bestReward.requiredPlan && (
-                              <span className="text-[10px] text-muted-foreground bg-background px-1.5 py-0.5 rounded border border-border">
-                                {promotedCard.bestReward.requiredPlan}方案
-                              </span>
-                            )}
-                            {!pUnusable && applyUrl && (
-                              <a
-                                href={applyUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-[11px] text-primary font-bold underline hover:opacity-80 ml-auto"
-                              >
-                                前往申辦 →
-                              </a>
-                            )}
-                          </div>
-                          {promotedCard.card.promoHighlight && (
-                            <p className="text-[11px] text-muted-foreground mt-1 truncate">
-                              ✨ {promotedCard.card.promoHighlight}
-                            </p>
-                          )}
-                          <PaymentVoteControls
-                            storeId={selectedStore.id}
-                            storeName={selectedStore.name}
-                            cardId={promotedCard.card.id}
-                            cardName={promotedCard.card.name}
-                            paymentMethod={pMethod}
-                            paymentLabel={pLabel}
-                          />
                         </div>
-                      </div>
-                    );
-                  })()}
+                      );
+                    })()}
 
-                  {[...bestCards].sort((a, b) => {
-                    const keyA = makePaymentFeedbackKey(selectedStore.id, a.card.id, a.rewardInfo.paymentMethod);
-                    const keyB = makePaymentFeedbackKey(selectedStore.id, b.card.id, b.rewardInfo.paymentMethod);
-                    const badA = isPaymentOptionUnusable({
-                      storeId: selectedStore.id,
-                      cardId: a.card.id,
-                      paymentMethod: a.rewardInfo.paymentMethod,
-                      cloudStats: cloudFeedbackByTarget[keyA],
-                      localFeedback: feedbackMap[keyA],
-                    });
-                    const badB = isPaymentOptionUnusable({
-                      storeId: selectedStore.id,
-                      cardId: b.card.id,
-                      paymentMethod: b.rewardInfo.paymentMethod,
-                      cloudStats: cloudFeedbackByTarget[keyB],
-                      localFeedback: feedbackMap[keyB],
-                    });
-                    return Number(badA) - Number(badB);
-                  }).map((evaluated, index) => {
-                    const { planMatched, requiredPlan, totalRate, paymentMethod, description } = evaluated.rewardInfo;
-                    const needsPlanSwitch = !planMatched && !!requiredPlan;
-                    const optKey = makePaymentFeedbackKey(selectedStore.id, evaluated.card.id, paymentMethod);
-                    const isUnusable = isPaymentOptionUnusable({
-                      storeId: selectedStore.id,
-                      cardId: evaluated.card.id,
-                      paymentMethod,
-                      cloudStats: cloudFeedbackByTarget[optKey],
-                      localFeedback: feedbackMap[optKey],
-                    });
-                    return (
-                      <div
-                        key={`${evaluated.card.id}-${paymentMethod}-${index}`}
-                        className={`flex items-start p-4 border rounded-2xl shadow-sm gap-4 ${isUnusable
+                    {[...bestCards].sort((a, b) => {
+                      const keyA = makePaymentFeedbackKey(selectedStore.id, a.card.id, a.rewardInfo.paymentMethod);
+                      const keyB = makePaymentFeedbackKey(selectedStore.id, b.card.id, b.rewardInfo.paymentMethod);
+                      const badA = isPaymentOptionUnusable({
+                        storeId: selectedStore.id,
+                        cardId: a.card.id,
+                        paymentMethod: a.rewardInfo.paymentMethod,
+                        cloudStats: cloudFeedbackByTarget[keyA],
+                        localFeedback: feedbackMap[keyA],
+                      });
+                      const badB = isPaymentOptionUnusable({
+                        storeId: selectedStore.id,
+                        cardId: b.card.id,
+                        paymentMethod: b.rewardInfo.paymentMethod,
+                        cloudStats: cloudFeedbackByTarget[keyB],
+                        localFeedback: feedbackMap[keyB],
+                      });
+                      return Number(badA) - Number(badB);
+                    }).map((evaluated, index) => {
+                      const { planMatched, requiredPlan, totalRate, paymentMethod, description } = evaluated.rewardInfo;
+                      const needsPlanSwitch = !planMatched && !!requiredPlan;
+                      const optKey = makePaymentFeedbackKey(selectedStore.id, evaluated.card.id, paymentMethod);
+                      const isUnusable = isPaymentOptionUnusable({
+                        storeId: selectedStore.id,
+                        cardId: evaluated.card.id,
+                        paymentMethod,
+                        cloudStats: cloudFeedbackByTarget[optKey],
+                        localFeedback: feedbackMap[optKey],
+                      });
+                      return (
+                        <div
+                          key={`${evaluated.card.id}-${paymentMethod}-${index}`}
+                          className={`flex items-start p-4 border rounded-2xl shadow-sm gap-4 ${isUnusable
                             ? 'bg-rose-500/10 border-rose-400/60 opacity-75 dark:bg-rose-950/30 dark:border-rose-700/60'
                             : needsPlanSwitch
                               ? 'bg-card border-amber-300/70'
                               : 'bg-card'
-                          }`}
-                      >
-                        <div className={`w-16 h-10 rounded-md bg-muted overflow-hidden flex-shrink-0 ${isUnusable ? 'grayscale' : ''}`}>
-                          <CardAvatar
-                            bank={evaluated.card.bank}
-                            name={evaluated.card.name}
-                            imageUrl={evaluated.card.imageUrl}
-                          />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="flex justify-between items-start gap-2">
-                            <h4 className={`font-bold text-sm leading-tight ${isUnusable ? 'line-through text-rose-700 dark:text-rose-300' : ''}`}>
-                              {evaluated.card.name}
-                            </h4>
-                            {isUnusable ? (
-                              <span className="inline-block px-2 py-0.5 text-xs font-bold rounded-full flex-shrink-0 bg-rose-600 text-white">
-                                ⛔ 不可用（已移至最後）
-                              </span>
-                            ) : (
-                              <span className={`inline-block px-2 py-0.5 text-xs font-bold rounded-full flex-shrink-0 ${needsPlanSwitch
-                                ? 'bg-amber-100 text-amber-700'
-                                : 'bg-green-100 text-green-700'
-                                }`}>
-                                {totalRate.toFixed(1)}%
-                              </span>
-                            )}
+                            }`}
+                        >
+                          <div className={`w-16 h-10 rounded-md bg-muted overflow-hidden flex-shrink-0 ${isUnusable ? 'grayscale' : ''}`}>
+                            <CardAvatar
+                              bank={evaluated.card.bank}
+                              name={evaluated.card.name}
+                              imageUrl={evaluated.card.imageUrl}
+                            />
                           </div>
-                          <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                            {strategyMode === 'max_rate' && needsPlanSwitch ? (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  useCardStore.getState().updateCardPlan(evaluated.card.id, requiredPlan);
-                                  handleStoreClick(selectedStore);
-                                }}
-                                className="inline-block px-2 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-700 text-[10px] font-bold rounded-full transition-colors cursor-pointer"
-                                title={`點擊立即切換為「${requiredPlan}」`}
-                              >
-                                ⚡ 切換至「{requiredPlan}」方案
-                              </button>
-                            ) : (evaluated.rewardInfo.selectedPlan || requiredPlan) ? (
-                              <span className="inline-block px-1.5 py-0.5 bg-green-100 text-green-700 text-[10px] font-bold rounded-full">
-                                ✓ {evaluated.rewardInfo.selectedPlan || requiredPlan} 方案
-                              </span>
-                            ) : null}
-                            {paymentMethod !== 'physical' && (
-                              <span className="inline-block px-1.5 py-0 bg-purple-100 text-purple-700 text-[10px] font-bold rounded-full">
-                                {paymentMethod === 'all'
-                                  ? '任意支付'
-                                  : mobilePayments.find(m => m.id === paymentMethod)?.name || paymentMethod}
-                              </span>
-                            )}
-                            {!isUnusable && (() => {
-                              const appLink = getPaymentAppLink(paymentMethod);
-                              if (!appLink) return null;
-                              return (
+                          <div className="flex-1 min-w-0">
+                            <div className="flex justify-between items-start gap-2">
+                              <h4 className={`font-bold text-sm leading-tight ${isUnusable ? 'line-through text-rose-700 dark:text-rose-300' : ''}`}>
+                                {evaluated.card.name}
+                              </h4>
+                              {isUnusable ? (
+                                <span className="inline-block px-2 py-0.5 text-xs font-bold rounded-full flex-shrink-0 bg-rose-600 text-white">
+                                  ⛔ 不可用（已移至最後）
+                                </span>
+                              ) : (
+                                <span className={`inline-block px-2 py-0.5 text-xs font-bold rounded-full flex-shrink-0 ${needsPlanSwitch
+                                  ? 'bg-amber-100 text-amber-700'
+                                  : 'bg-green-100 text-green-700'
+                                  }`}>
+                                  {totalRate.toFixed(1)}%
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                              {strategyMode === 'max_rate' && needsPlanSwitch ? (
                                 <button
                                   type="button"
-                                  onClick={() => launchPaymentApp(appLink)}
-                                  className="inline-flex items-center gap-0.5 px-2 py-0.5 bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-bold rounded-full"
-                                  title={appLink.hint || appLink.label}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    useCardStore.getState().updateCardPlan(evaluated.card.id, requiredPlan);
+                                    handleStoreClick(selectedStore);
+                                  }}
+                                  className="inline-block px-2 py-0.5 bg-amber-100 hover:bg-amber-200 text-amber-700 text-[10px] font-bold rounded-full transition-colors cursor-pointer"
+                                  title={`點擊立即切換為「${requiredPlan}」`}
                                 >
-                                  📱 {appLink.label}
+                                  ⚡ 切換至「{requiredPlan}」方案
                                 </button>
-                              );
-                            })()}
+                              ) : (evaluated.rewardInfo.selectedPlan || requiredPlan) ? (
+                                <span className="inline-block px-1.5 py-0.5 bg-green-100 text-green-700 text-[10px] font-bold rounded-full">
+                                  ✓ {evaluated.rewardInfo.selectedPlan || requiredPlan} 方案
+                                </span>
+                              ) : null}
+                              {paymentMethod !== 'physical' && (
+                                <span className="inline-block px-1.5 py-0 bg-purple-100 text-purple-700 text-[10px] font-bold rounded-full">
+                                  {paymentMethod === 'all'
+                                    ? '任意支付'
+                                    : mobilePayments.find(m => m.id === paymentMethod)?.name || paymentMethod}
+                                </span>
+                              )}
+                              {!isUnusable && (() => {
+                                const appLink = getPaymentAppLink(paymentMethod);
+                                if (!appLink) return null;
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => launchPaymentApp(appLink)}
+                                    className="inline-flex items-center gap-0.5 px-2 py-0.5 bg-primary/10 hover:bg-primary/20 text-primary text-[10px] font-bold rounded-full"
+                                    title={appLink.hint || appLink.label}
+                                  >
+                                    📱 {appLink.label}
+                                  </button>
+                                );
+                              })()}
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-1">{description}</p>
+                            <PaymentVoteControls
+                              storeId={selectedStore.id}
+                              storeName={selectedStore.name}
+                              cardId={evaluated.card.id}
+                              cardName={evaluated.card.name}
+                              paymentMethod={paymentMethod}
+                              paymentLabel={
+                                paymentMethod === "all"
+                                  ? "任意支付"
+                                  : mobilePayments.find((m) => m.id === paymentMethod)?.name || paymentMethod
+                              }
+                            />
                           </div>
-                          <p className="text-xs text-muted-foreground mt-1">{description}</p>
-                          <PaymentVoteControls
-                            storeId={selectedStore.id}
-                            storeName={selectedStore.name}
-                            cardId={evaluated.card.id}
-                            cardName={evaluated.card.name}
-                            paymentMethod={paymentMethod}
-                            paymentLabel={
-                              paymentMethod === "all"
-                                ? "任意支付"
-                                : mobilePayments.find((m) => m.id === paymentMethod)?.name || paymentMethod
-                            }
-                          />
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="p-4 bg-muted rounded-2xl text-center text-sm text-muted-foreground">
-                  您目前沒有適合該店家的信用卡。
-                </div>
-              )}
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="p-4 bg-muted rounded-2xl text-center text-sm text-muted-foreground">
+                    您目前沒有適合該店家的信用卡。
+                  </div>
+                )}
 
-              {/* 銀行辦卡聯盟行銷推薦 */}
-              {promotedCard && (
-                <div className="pt-1">
-                  <AffiliatePromoBanner recommendation={promotedCard} />
-                </div>
-              )}
-            </div>
-          )}
+                {/* 銀行辦卡聯盟行銷推薦 */}
+                {promotedCard && (
+                  <div className="pt-1">
+                    <AffiliatePromoBanner recommendation={promotedCard} />
+                  </div>
+                )}
+              </div>
+            );
+          })()}
         </div>
       </div>
     </div>

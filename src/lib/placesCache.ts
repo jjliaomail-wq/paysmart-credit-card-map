@@ -4,8 +4,25 @@ const GRID_CACHE_PREFIX = 'places_grid_v2:';
 const LAST_COORDS_KEY = 'places_last_coords_v1';
 
 export const PLACES_CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 小時
+export const STORE_STALE_MS = 180 * 24 * 60 * 60 * 1000; // 半年（180 天）
 export const GPS_DISTANCE_THRESHOLD_METERS = 100; // 位移門檻 100 公尺
 export const GPS_DEBOUNCE_MS = 1000; // 防抖停留 1,000ms
+
+export function getStoreStalenessInfo(updatedAt?: number): {
+  isStale: boolean;
+  opacity: number;
+  monthsOld: number;
+} {
+  if (!updatedAt) return { isStale: false, opacity: 1, monthsOld: 0 };
+  const age = Math.max(0, Date.now() - updatedAt);
+  if (age <= STORE_STALE_MS) {
+    return { isStale: false, opacity: 1, monthsOld: 0 };
+  }
+  const extraRatio = Math.min(1, (age - STORE_STALE_MS) / STORE_STALE_MS);
+  const opacity = Number(Math.max(0.45, 0.85 - extraRatio * 0.4).toFixed(2));
+  const monthsOld = Math.max(6, Math.floor(age / (30 * 24 * 60 * 60 * 1000)));
+  return { isStale: true, opacity, monthsOld };
+}
 
 interface CachedGridEntry {
   stores: Store[];
@@ -185,7 +202,7 @@ export async function fetchNearbyStoresCached(params: {
       const quotaExceeded = Boolean(data.isQuotaExceeded || res.status === 429);
       const stores: Store[] = Array.isArray(data.stores) ? data.stores : [];
 
-      if (res.ok && !quotaExceeded && stores.length > 0) {
+      if (!quotaExceeded && stores.length > 0) {
         const prev = readGridCache(gridKey);
         const nextMaxRadius = forceRefresh ? radius : Math.max(prev?.maxRadius ?? 0, radius);
         writeGridCache(gridKey, stores, nextMaxRadius);

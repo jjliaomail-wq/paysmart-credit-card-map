@@ -94,6 +94,7 @@ export interface Store {
   lng: number;
   floor?: number;
   isGeneralExcluded?: boolean; // 是否為常見銀行排除一般消費的通路（如全聯）
+  updatedAt?: number; // 資料庫最後更新時間（毫秒），超過半年會漸進變半透明
 }
 
 export const mockStores: Store[] = [

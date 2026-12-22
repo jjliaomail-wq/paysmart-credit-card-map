@@ -17,6 +17,7 @@ interface RawStoreEntry {
   lat: number;
   lng: number;
   address: string;
+  updatedAt?: number;
 }
 
 interface ServerGridCacheEntry {
@@ -30,6 +31,93 @@ const serverGridCache = new Map<string, ServerGridCacheEntry>();
 
 function getServerGridKey(lat: number, lng: number): string {
   return `${lat.toFixed(3)}:${lng.toFixed(3)}`;
+}
+
+function getSupabaseRestConfig(): { url: string; key: string } | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key || url.includes('your-project-id')) return null;
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname === 'supabase.co') return null;
+    return { url: url.replace(/\/$/, ''), key };
+  } catch {
+    return null;
+  }
+}
+
+async function queryDbStores(lat: number, lng: number, radiusMeters: number): Promise<RawStoreEntry[]> {
+  const cfg = getSupabaseRestConfig();
+  if (!cfg) return [];
+  try {
+    const dLat = radiusMeters / 111320;
+    const cosLat = Math.max(0.1, Math.cos((lat * Math.PI) / 180));
+    const dLng = radiusMeters / (111320 * cosLat);
+    const params = new URLSearchParams({
+      select: 'id,name,category,lat,lng,updated_at',
+      lat: `gte.${lat - dLat}`,
+      lng: `gte.${lng - dLng}`,
+      order: 'updated_at.desc',
+      limit: '30',
+    });
+    // PostgREST 同欄位雙重條件需重複參數
+    const queryStr = `${params.toString()}&lat=lte.${lat + dLat}&lng=lte.${lng + dLng}`;
+    const res = await fetch(`${cfg.url}/rest/v1/cached_stores?${queryStr}`, {
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+      },
+    });
+    if (!res.ok) return [];
+    const rows = (await res.json()) as Array<{
+      id: string;
+      name: string;
+      category: string;
+      lat: number;
+      lng: number;
+      updated_at: string;
+    }>;
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      category: r.category,
+      lat: r.lat,
+      lng: r.lng,
+      address: '',
+      updatedAt: new Date(r.updated_at).getTime() || Date.now(),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+async function upsertDbStores(rawStores: RawStoreEntry[], gridKey: string): Promise<void> {
+  const cfg = getSupabaseRestConfig();
+  if (!cfg || rawStores.length === 0) return;
+  try {
+    const nowIso = new Date().toISOString();
+    const payload = rawStores.map((s) => ({
+      id: s.id,
+      name: s.name,
+      category: s.category,
+      lat: s.lat,
+      lng: s.lng,
+      grid_key: gridKey,
+      updated_at: nowIso,
+    }));
+    await fetch(`${cfg.url}/rest/v1/cached_stores`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        Prefer: 'resolution=merge-duplicates,return=minimal',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    // 靜默忽略寫入錯誤，不影響主流程
+  }
 }
 
 export async function GET(request: Request) {
@@ -70,7 +158,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Invalid lat or lng' }, { status: 400 });
   }
 
-  // 後端座標網格快取（小數第 3 位, TTL 12 小時；不含樓層與分類）
+  // 1. 後端記憶體座標網格快取（小數第 3 位, TTL 12 小時；不含樓層與分類）
   const serverGridKey = getServerGridKey(latNum, lngNum);
   if (!forceRefresh) {
     const cached = serverGridCache.get(serverGridKey);
@@ -78,14 +166,34 @@ export async function GET(request: Request) {
       const stores = cached.rawStores.map((s) => getLocalizedStore(s, lang));
       return NextResponse.json({ stores, cached: true });
     }
+
+    // 2. 查 Supabase 共用店家資料庫（12 小時內有人搜尋過就直接回傳，不花費 Google API）
+    const dbStores = await queryDbStores(latNum, lngNum, radiusNum);
+    const hasFreshDb = dbStores.some(
+      (s) => s.updatedAt && Date.now() - s.updatedAt <= SERVER_GRID_CACHE_TTL_MS
+    );
+    if (hasFreshDb && dbStores.length > 0) {
+      serverGridCache.set(serverGridKey, {
+        rawStores: dbStores,
+        maxRadius: radiusNum,
+        timestamp: Date.now(),
+      });
+      const stores = dbStores.map((s) => getLocalizedStore(s, lang));
+      return NextResponse.json({ stores, cached: true, fromDb: true });
+    }
   }
 
   const apiKey = clientApiKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   if (!apiKey) {
-    return NextResponse.json({ 
+    const dbStores = await queryDbStores(latNum, lngNum, radiusNum);
+    if (dbStores.length > 0) {
+      const stores = dbStores.map((s) => getLocalizedStore(s, lang));
+      return NextResponse.json({ stores, fromDbFallback: true, missingKey: true });
+    }
+    return NextResponse.json({
       error: '尚未設定 Google Maps API 金鑰，請先至「我的」頁面進行設定。',
       missingKey: true,
-      stores: [] 
+      stores: []
     }, { status: 400 });
   }
 
@@ -126,7 +234,7 @@ export async function GET(request: Request) {
       },
       body: JSON.stringify(requestBody)
     });
-    
+
     const responseText = await response.text();
     let data: { places?: GooglePlace[]; error?: { message?: string; status?: string } } = {};
     try {
@@ -140,16 +248,33 @@ export async function GET(request: Request) {
       const errMsg = data.error?.message || responseText.slice(0, 200) || '';
       const errStatus = data.error?.status || '';
       const isQuota = response.status === 429 ||
-                      errStatus === 'RESOURCE_EXHAUSTED' ||
-                      errMsg.toLowerCase().includes('quota') ||
-                      errMsg.toLowerCase().includes('rate limit') ||
-                      errMsg.toLowerCase().includes('over query limit') ||
-                      errMsg.toLowerCase().includes('billing');
+        errStatus === 'RESOURCE_EXHAUSTED' ||
+        errMsg.toLowerCase().includes('quota') ||
+        errMsg.toLowerCase().includes('rate limit') ||
+        errMsg.toLowerCase().includes('over query limit') ||
+        errMsg.toLowerCase().includes('billing');
       const isKeyInvalid = response.status === 400 || response.status === 403 ||
-                           errMsg.toLowerCase().includes('api_key_invalid') ||
-                           errMsg.toLowerCase().includes('not authorized') ||
-                           errMsg.toLowerCase().includes('request denied') ||
-                           errMsg.toLowerCase().includes('not enabled');
+        errMsg.toLowerCase().includes('api_key_invalid') ||
+        errMsg.toLowerCase().includes('not authorized') ||
+        errMsg.toLowerCase().includes('request denied') ||
+        errMsg.toLowerCase().includes('not enabled');
+
+      if (isQuota || isKeyInvalid || !response.ok) {
+        // 即使 API 額度滿了或發生錯誤，優先從 Supabase 資料庫撈取歷史店家資料讓使用者照常查回饋
+        const dbStores = await queryDbStores(latNum, lngNum, radiusNum);
+        if (dbStores.length > 0) {
+          const stores = dbStores.map((s) => getLocalizedStore(s, lang));
+          return NextResponse.json(
+            {
+              stores,
+              fromDbFallback: true,
+              isQuotaExceeded: isQuota,
+              quotaType: isQuota ? 'google_maps' : undefined,
+            },
+            { status: 200 }
+          );
+        }
+      }
 
       if (isQuota) {
         return NextResponse.json({
@@ -200,7 +325,7 @@ export async function GET(request: Request) {
 
       let id = place.id || `place_${index}`;
       const name = place.displayName?.text || 'Unknown Store';
-      
+
       // Map to mock store IDs so rewards work
       // ⚠️ 特別注意區分「大全聯 / 大潤發」與「一般全聯」
       if (name.includes('大全聯') || name.includes('大潤發') || name.toLowerCase().includes('mega px mart') || name.toLowerCase().includes('rt-mart')) {
@@ -217,15 +342,20 @@ export async function GET(request: Request) {
       else if (name.includes('康是美') || name.toLowerCase().includes('cosmed')) id = 's6';
       else if (name.includes('全家') || name.toLowerCase().includes('familymart')) id = 's7';
 
+      const nowTs = Date.now();
       return {
         id,
         name,
         category,
         lat: place.location?.latitude || 0,
         lng: place.location?.longitude || 0,
-        address: ''
+        address: '',
+        updatedAt: nowTs,
       };
     });
+
+    // 寫入 Supabase 全站共用資料庫（讓其他人不用再花費 API）
+    await upsertDbStores(rawStores, serverGridKey);
 
     // 寫入後端網格快取（12 小時，保留涵蓋的最大半徑）
     const prevServerCache = serverGridCache.get(serverGridKey);

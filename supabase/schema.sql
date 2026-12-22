@@ -136,7 +136,48 @@ create policy "Allow public read active payment_affiliates"
   to anon, authenticated
   using (is_active = true);
 
--- 6. 方便在 Supabase SQL Editor 直接查看使用者概況的統計檢視表
+-- 6. 全站共用店家座標快取表 (任何人搜尋過即存入，API 滿額時亦可讀取；超過半年未更新會漸進變半透明)
+create table if not exists public.cached_stores (
+  id text primary key,
+  name text not null,
+  category text not null default '一般店家',
+  lat double precision not null,
+  lng double precision not null,
+  grid_key text not null,
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_cached_stores_grid
+  on public.cached_stores (grid_key, updated_at desc);
+
+create index if not exists idx_cached_stores_coords
+  on public.cached_stores (lat, lng);
+
+alter table public.cached_stores enable row level security;
+
+drop policy if exists "Allow public read cached_stores" on public.cached_stores;
+create policy "Allow public read cached_stores"
+  on public.cached_stores
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Allow anon insert cached_stores" on public.cached_stores;
+create policy "Allow anon insert cached_stores"
+  on public.cached_stores
+  for insert
+  to anon, authenticated
+  with check (true);
+
+drop policy if exists "Allow anon update cached_stores" on public.cached_stores;
+create policy "Allow anon update cached_stores"
+  on public.cached_stores
+  for update
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+-- 7. 方便在 Supabase SQL Editor 直接查看使用者概況的統計檢視表
 create or replace view public.daily_usage_summary as
 select
   date_trunc('day', created_at at time zone 'Asia/Taipei')::date as day,

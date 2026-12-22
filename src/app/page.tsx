@@ -10,7 +10,7 @@ import { getBestCardsForStore, getPromotedCardRecommendation, getMergedCards, Ev
 import { getLocalizedStore } from "@/utils/storeLocalization";
 import { CardAvatar } from "@/components/ui/CardAvatar";
 import { AffiliatePromoBanner } from "@/components/features/AffiliatePromoBanner";
-import { fetchNearbyStoresCached, shouldFetchForMovement, GPS_DEBOUNCE_MS } from "@/lib/placesCache";
+import { fetchNearbyStoresCached, shouldFetchForMovement, getStoreStalenessInfo, GPS_DEBOUNCE_MS } from "@/lib/placesCache";
 import {
   PaymentVoteControls,
   StoreCashAlertBanner,
@@ -110,20 +110,28 @@ function CardRecommendationItem({
       ? `預估回饋 $${topCard.rewardInfo.estimatedReward}`
       : topCard ? `最高 ${topCard.rewardInfo.totalRate.toFixed(1)}%` : '';
 
+  const staleness = getStoreStalenessInfo(rec.store.updatedAt);
+
   return (
     <div
       onClick={onPress}
+      style={staleness.isStale ? { opacity: staleness.opacity } : undefined}
       className={`p-4 rounded-2xl border cursor-pointer transition-all hover:shadow-md active:scale-[0.98] ${isNearest ? 'border-primary/50 bg-primary/5' : 'border-border bg-card/50 mt-3'}`}
     >
       <div className="flex justify-between items-start mb-3">
         <div>
-          <div className="flex items-center gap-2 mb-1">
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
             <p className={`text-xs font-bold px-2 py-0.5 rounded-sm ${isNearest ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
               {label}
             </p>
             <span className="text-xs text-muted-foreground flex items-center gap-1">
               {rec.distance < 1 ? `${(rec.distance * 1000).toFixed(0)}m` : `${rec.distance.toFixed(1)}km`}
             </span>
+            {staleness.isStale && (
+              <span className="text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full">
+                🕒 {staleness.monthsOld} 個月前資料
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="font-bold text-lg leading-tight">{rec.store.name}</h3>
