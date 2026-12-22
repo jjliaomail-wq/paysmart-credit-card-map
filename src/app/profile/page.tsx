@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useCardStore } from "@/store/useCardStore";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { NATIONALITY_OPTIONS } from "@/utils/storeLocalization";
@@ -66,14 +66,6 @@ export default function ProfilePage() {
   const [geminiTestMsg, setGeminiTestMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [testingMaps, setTestingMaps] = useState(false);
   const [mapsTestMsg, setMapsTestMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-
-  useEffect(() => {
-    setInputGeminiKey(geminiApiKey || "");
-  }, [geminiApiKey]);
-
-  useEffect(() => {
-    setInputMapsKey(googleMapsApiKey || "");
-  }, [googleMapsApiKey]);
 
   const handleLogout = async () => {
     const supabase = createClient();
