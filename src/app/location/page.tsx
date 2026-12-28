@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect, useMemo, useRef } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { GoogleMap, useJsApiLoader, Marker, InfoWindow } from "@react-google-maps/api";
 import { useCardStore } from "@/store/useCardStore";
 import { mockStores, mockCards, Store, mobilePayments } from "@/data/mockData";
@@ -85,7 +85,52 @@ function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
 const containerStyle = { width: "100%", height: "50vh", borderRadius: "16px" };
 const defaultCenter = { lat: 25.0422, lng: 121.5332 };
 
+const emptySubscribe = () => () => {};
+
 export default function LocationPage() {
+  const hasHydrated = useSyncExternalStore(
+    (onStoreChange) => useCardStore.persist.onFinishHydration(onStoreChange),
+    () => useCardStore.persist.hasHydrated(),
+    () => false
+  );
+  const isClient = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const googleMapsApiKey = useCardStore((s) => s.googleMapsApiKey);
+  const resolvedMapsApiKey = googleMapsApiKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "";
+
+  if (!isClient || !hasHydrated) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] p-6 text-center text-sm text-muted-foreground">
+        地圖載入準備中...
+      </div>
+    );
+  }
+
+  if (!resolvedMapsApiKey) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen p-6 text-center max-w-md mx-auto">
+        <div className="w-12 h-12 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-4">
+          <AlertTriangle className="w-6 h-6" />
+        </div>
+        <h2 className="font-bold text-lg mb-2">尚未設定 Google Maps 金鑰</h2>
+        <p className="text-muted-foreground text-sm mb-6 leading-relaxed">
+          請先前往「我的」設定您的 Google Maps API 金鑰，即可顯示附近地圖與探索店家。
+        </p>
+        <div className="flex gap-3">
+          <Link href="/profile" className="px-4 py-2.5 bg-primary text-primary-foreground font-bold rounded-xl text-sm shadow-sm">
+            前往「我的」設定金鑰
+          </Link>
+          <Link href="/" className="px-4 py-2.5 border border-border rounded-xl text-sm font-medium hover:bg-muted">
+            返回首頁
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return <LocationContent resolvedMapsApiKey={resolvedMapsApiKey} />;
+}
+
+function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string }) {
   const {
     ownedCardIds,
     ownedPaymentMethods,
@@ -125,7 +170,7 @@ export default function LocationPage() {
 
   const { isLoaded, loadError } = useJsApiLoader({
     id: "google-map-script",
-    googleMapsApiKey: googleMapsApiKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY || "",
+    googleMapsApiKey: resolvedMapsApiKey,
   });
 
   const allCards = getMergedCards(cloudCards.length ? cloudCards : mockCards, customCards);
