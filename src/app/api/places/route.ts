@@ -202,14 +202,10 @@ export async function GET(request: Request) {
     const requestBody = {
       excludedTypes: [
         "locality",
-        "political",
-        "route",
-        "street_address",
         "postal_code",
         "country",
         "administrative_area_level_1",
         "administrative_area_level_2",
-        "sublocality",
       ],
       maxResultCount: 20,
       rankPreference: "DISTANCE",
