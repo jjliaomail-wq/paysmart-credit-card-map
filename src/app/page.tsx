@@ -33,6 +33,39 @@ function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
   return R * c;
 }
 
+const COMMON_CATEGORIES = [
+  {
+    id: '超商',
+    label: '🏪 超商',
+    matchCategories: ['超商'],
+    matchKeywords: ['7-eleven', '7-11', '全家', '萊爾富', 'ok', '超商'],
+  },
+  {
+    id: '餐飲',
+    label: '🍜 餐飲',
+    matchCategories: ['餐飲', '速食'],
+    matchKeywords: ['餐廳', '麥當勞', '肯德基', '火鍋', '燒肉', '拉麵', '速食'],
+  },
+  {
+    id: '咖啡',
+    label: '☕ 咖啡',
+    matchCategories: ['咖啡'],
+    matchKeywords: ['咖啡', '星巴克', '路易莎', 'cama', 'cafe'],
+  },
+];
+
+function storeMatchesCategory(store: Store, categoryId: string): boolean {
+  const preset = COMMON_CATEGORIES.find((c) => c.id === categoryId);
+  if (preset) {
+    const nameLower = store.name.toLowerCase();
+    return (
+      preset.matchCategories.includes(store.category) ||
+      preset.matchKeywords.some((kw) => nameLower.includes(kw))
+    );
+  }
+  return store.category === categoryId;
+}
+
 interface StoreRecommendation {
   store: Store;
   distance: number;
@@ -510,8 +543,8 @@ export default function Home() {
     fetchCloudFeedback();
   }, [recordPageView, fetchPromotedCards, fetchCloudCards, fetchCloudFeedback]);
 
-  // 純反應式即時重算：一旦錢包內容、方案、策略模式、金額變更，零延遲瞬間重算排序
-  const recommendations: StoreRecommendation[] = useMemo(() => {
+  // 純反應式即時重算：一旦錢包內容、方案、策略模式、金額或篩選條件變更，零延遲瞬間重算排序
+  const { recommendations, extraCategories } = useMemo(() => {
     const allCards = getMergedCards(cloudCards.length ? cloudCards : mockCards, customCards);
 
     const distances = nearbyStores.map(store => ({
@@ -527,14 +560,32 @@ export default function Home() {
     const withinRadius = distances.filter(d => d.distance <= radiusKm);
     const pool = withinRadius.length > 0 ? withinRadius : distances;
 
+    // 收集半徑內額外出現的分類（排除已內建的 3 個常用分類）
+    const presetIds = new Set(COMMON_CATEGORIES.map(c => c.id));
+    const extras = Array.from(new Set(pool.map(d => d.store.category))).filter(
+      cat => cat && !presetIds.has(cat) && cat !== '速食'
+    );
+
+    const q = searchQuery.trim().toLowerCase();
+    const filteredPool = pool.filter(({ store }) => {
+      const matchSearch =
+        !q ||
+        store.name.toLowerCase().includes(q) ||
+        store.category.toLowerCase().includes(q);
+      const matchCategory =
+        selectedCategories.length === 0 ||
+        selectedCategories.some(cat => storeMatchesCategory(store, cat));
+      return matchSearch && matchCategory;
+    });
+
     const limit = Math.max(1, searchResultLimit || 5);
-    let sliced = pool;
-    if (pool.length > limit) {
-      const cutoffMeters = Math.round(pool[limit - 1].distance * 1000);
-      sliced = pool.filter((d, idx) => idx < limit || Math.round(d.distance * 1000) <= cutoffMeters);
+    let sliced = filteredPool;
+    if (filteredPool.length > limit) {
+      const cutoffMeters = Math.round(filteredPool[limit - 1].distance * 1000);
+      sliced = filteredPool.filter((d, idx) => idx < limit || Math.round(d.distance * 1000) <= cutoffMeters);
     }
 
-    return sliced.map(d => {
+    const recs = sliced.map(d => {
       const bestCards = getBestCardsForStore(
         d.store.id,
         ownedCardIds,
@@ -549,10 +600,9 @@ export default function Home() {
         bestCards
       };
     });
-  }, [nearbyStores, ownedCardIds, ownedPaymentMethods, customCards, strategyMode, spendAmount, currentLocation, searchResultLimit, searchRadius]);
 
-
-  const availableCategories = Array.from(new Set(recommendations.map(r => r.store.category)));
+    return { recommendations: recs, extraCategories: extras };
+  }, [nearbyStores, ownedCardIds, ownedPaymentMethods, customCards, cloudCards, strategyMode, spendAmount, currentLocation, searchResultLimit, searchRadius, searchQuery, selectedCategories]);
 
   const toggleCategory = (cat: string) => {
     setSelectedCategories(prev =>
@@ -560,14 +610,7 @@ export default function Home() {
     );
   };
 
-  const filteredRecommendations = recommendations.filter(rec => {
-    const matchSearch =
-      rec.store.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      rec.store.category.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchCategory =
-      selectedCategories.length === 0 || selectedCategories.includes(rec.store.category);
-    return matchSearch && matchCategory;
-  });
+  const filteredRecommendations = recommendations;
 
   const fetchAndSetStores = async (latitude: number, longitude: number, forceRefresh = false) => {
     try {
@@ -830,7 +873,7 @@ export default function Home() {
           <div className="p-5 bg-card border border-border rounded-3xl shadow-sm relative overflow-hidden">
             <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary/40 to-primary"></div>
 
-            <div className="flex justify-between items-center mb-4">
+            <div className="flex justify-between items-center mb-3">
               <h2 className="font-bold flex items-center gap-2">
                 <Navigation className="w-5 h-5 text-primary" />
                 當前位置推薦
@@ -852,6 +895,46 @@ export default function Home() {
               </div>
             </div>
 
+            {/* 常用分類快速篩選（固定顯示於當前位置推薦下方） */}
+            <div className="flex flex-wrap gap-1.5 mb-4">
+              <button
+                type="button"
+                onClick={() => setSelectedCategories([])}
+                className={`px-3 py-1 rounded-full text-xs font-medium border transition-all ${selectedCategories.length === 0
+                  ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                  : 'bg-muted/60 text-muted-foreground border-border hover:border-primary/50 hover:text-foreground'
+                  }`}
+              >
+                全部
+              </button>
+              {COMMON_CATEGORIES.map(cat => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => toggleCategory(cat.id)}
+                  className={`px-3 py-1 rounded-full text-xs font-medium border transition-all ${selectedCategories.includes(cat.id)
+                    ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                    : 'bg-muted/60 text-muted-foreground border-border hover:border-primary/50 hover:text-foreground'
+                    }`}
+                >
+                  {cat.label}
+                </button>
+              ))}
+              {locationStatus === 'success' && extraCategories.map(cat => (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => toggleCategory(cat)}
+                  className={`px-3 py-1 rounded-full text-xs font-medium border transition-all ${selectedCategories.includes(cat)
+                    ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                    : 'bg-muted/60 text-muted-foreground border-border hover:border-primary/50 hover:text-foreground'
+                    }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
             {locationStatus === 'loading' && (
               <div className="flex flex-col items-center py-8 text-muted-foreground">
                 <Loader2 className="w-8 h-8 animate-spin mb-3 text-primary" />
@@ -868,41 +951,25 @@ export default function Home() {
               </div>
             )}
 
-            {locationStatus === 'success' && recommendations.length > 0 && (
+            {locationStatus === 'success' && (
               <div className="space-y-3">
-                {/* 類型篩選 chips */}
-                {availableCategories.length > 1 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      onClick={() => setSelectedCategories([])}
-                      className={`px-3 py-1 rounded-full text-xs font-medium border transition-all ${selectedCategories.length === 0
-                        ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                        : 'bg-muted/60 text-muted-foreground border-border hover:border-primary/50 hover:text-foreground'
-                        }`}
-                    >
-                      全部
-                    </button>
-                    {availableCategories.map(cat => (
-                      <button
-                        key={cat}
-                        onClick={() => toggleCategory(cat)}
-                        className={`px-3 py-1 rounded-full text-xs font-medium border transition-all ${selectedCategories.includes(cat)
-                          ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                          : 'bg-muted/60 text-muted-foreground border-border hover:border-primary/50 hover:text-foreground'
-                          }`}
-                      >
-                        {cat}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
                 {filteredRecommendations.length > 0 ? (
                   <div className="space-y-1">
                     {filteredRecommendations.map((rec, idx) => renderRecommendation(rec, idx))}
                   </div>
                 ) : (
-                  <p className="text-sm text-center py-4 text-muted-foreground">找不到符合的店家</p>
+                  <div className="text-center py-6 space-y-2">
+                    <p className="text-sm text-muted-foreground">附近找不到符合此分類的店家</p>
+                    {selectedCategories.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCategories([])}
+                        className="text-xs font-bold text-primary underline hover:opacity-80"
+                      >
+                        顯示全部分類
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
             )}

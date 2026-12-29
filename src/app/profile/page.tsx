@@ -66,6 +66,31 @@ export default function ProfilePage() {
   const [geminiTestMsg, setGeminiTestMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [testingMaps, setTestingMaps] = useState(false);
   const [mapsTestMsg, setMapsTestMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [sendingReset, setSendingReset] = useState(false);
+
+  const handleSendPasswordReset = async () => {
+    if (!authUser?.email) {
+      triggerSavedNotice("目前帳號沒有綁定 Email，無法寄送重設密碼信");
+      return;
+    }
+    const supabase = createClient();
+    if (!supabase) return;
+    setSendingReset(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(authUser.email, {
+        redirectTo: `${window.location.origin}/login?mode=reset`,
+      });
+      if (error) {
+        triggerSavedNotice(`寄送失敗：${error.message}`);
+        return;
+      }
+      triggerSavedNotice(`已寄送重設密碼信至 ${authUser.email}，請前往信箱點擊連結更新密碼`);
+    } catch {
+      triggerSavedNotice("寄送失敗，請稍後再試");
+    } finally {
+      setSendingReset(false);
+    }
+  };
 
   const handleLogout = async () => {
     const supabase = createClient();
@@ -279,6 +304,17 @@ export default function ProfilePage() {
                 <RefreshCw className={`w-3.5 h-3.5 ${syncStatus === 'syncing' ? 'animate-spin' : ''}`} />
                 立即同步
               </button>
+              {authUser.email && (
+                <button
+                  type="button"
+                  onClick={handleSendPasswordReset}
+                  disabled={sendingReset}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border hover:bg-muted text-xs font-bold text-foreground transition-colors disabled:opacity-50"
+                >
+                  <Key className="w-3.5 h-3.5 text-primary" />
+                  {sendingReset ? '寄送中...' : '重設密碼（寄信至信箱）'}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleLogout}
@@ -301,6 +337,13 @@ export default function ProfilePage() {
               >
                 <LogIn className="w-3.5 h-3.5" />
                 登入 / 註冊以跨平台同步
+              </Link>
+              <Link
+                href="/login?mode=forgot"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border hover:bg-muted text-xs font-bold text-foreground transition-colors"
+              >
+                <Key className="w-3.5 h-3.5 text-primary" />
+                忘記密碼
               </Link>
               {!supabaseReady && (
                 <span className="text-[11px] text-amber-600 dark:text-amber-400">

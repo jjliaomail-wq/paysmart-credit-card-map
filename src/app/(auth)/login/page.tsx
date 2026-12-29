@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient, isSupabaseConfigured } from '@/lib/supabase/client';
@@ -26,12 +26,38 @@ export function AuthScreen({ initialMode = 'login' }: AuthScreenProps) {
   const supabaseReady = isSupabaseConfigured();
   const authUser = useCardStore((s) => s.authUser);
 
-  const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const urlMode = params.get('mode');
+    if (urlMode === 'reset') {
+      setMode('reset');
+    } else if (urlMode === 'forgot') {
+      setMode('forgot');
+    }
+
+    const supabase = createClient();
+    if (!supabase) return;
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setMode('reset');
+        setErrorMsg(null);
+        setInfoMsg('請輸入您的新密碼以完成重設。');
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -41,6 +67,60 @@ export function AuthScreen({ initialMode = 'login' }: AuthScreenProps) {
     const supabase = createClient();
     if (!supabase) {
       setErrorMsg('尚未設定 Supabase 連線環境變數，目前僅可使用本機模式。');
+      return;
+    }
+
+    if (mode === 'forgot') {
+      const trimmedEmail = email.trim();
+      if (!trimmedEmail) {
+        setErrorMsg('請輸入您的 Email 信箱');
+        return;
+      }
+      setLoading(true);
+      try {
+        const redirectTo = `${window.location.origin}/login?mode=reset`;
+        const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
+          redirectTo,
+        });
+        if (error) {
+          setErrorMsg(error.message);
+          return;
+        }
+        setInfoMsg('重設密碼信已寄出！請前往您的信箱點擊連結，即可設定新密碼。');
+      } catch {
+        setErrorMsg('連線失敗，請稍後再試');
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    if (mode === 'reset') {
+      if (password.length < 6) {
+        setErrorMsg('新密碼長度至少需 6 個字元');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setErrorMsg('兩次輸入的密碼不一致');
+        return;
+      }
+      setLoading(true);
+      try {
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) {
+          setErrorMsg(error.message);
+          return;
+        }
+        setInfoMsg('密碼已更新成功！即將前往個人設定...');
+        setTimeout(() => {
+          router.push('/profile');
+          router.refresh();
+        }, 1200);
+      } catch {
+        setErrorMsg('連線失敗，請稍後再試');
+      } finally {
+        setLoading(false);
+      }
       return;
     }
 
@@ -152,71 +232,129 @@ export function AuthScreen({ initialMode = 'login' }: AuthScreenProps) {
       )}
 
       <div className="bg-card border border-border rounded-2xl p-5 shadow-sm">
-        {/* 登入 / 註冊切換 */}
-        <div className="grid grid-cols-2 gap-1.5 p-1 bg-muted rounded-xl mb-5">
-          <button
-            type="button"
-            onClick={() => {
-              setMode('login');
-              setErrorMsg(null);
-              setInfoMsg(null);
-            }}
-            className={`py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-1.5 transition-all ${mode === 'login'
+        {(mode === 'login' || mode === 'register') && (
+          <div className="grid grid-cols-2 gap-1.5 p-1 bg-muted rounded-xl mb-5">
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setErrorMsg(null);
+                setInfoMsg(null);
+              }}
+              className={`py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-1.5 transition-all ${mode === 'login'
                 ? 'bg-background text-foreground shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
-              }`}
-          >
-            <LogIn className="w-4 h-4" />
-            登入
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode('register');
-              setErrorMsg(null);
-              setInfoMsg(null);
-            }}
-            className={`py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-1.5 transition-all ${mode === 'register'
+                }`}
+            >
+              <LogIn className="w-4 h-4" />
+              登入
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('register');
+                setErrorMsg(null);
+                setInfoMsg(null);
+              }}
+              className={`py-2 rounded-lg text-sm font-bold flex items-center justify-center gap-1.5 transition-all ${mode === 'register'
                 ? 'bg-background text-foreground shadow-sm'
                 : 'text-muted-foreground hover:text-foreground'
-              }`}
-          >
-            <UserPlus className="w-4 h-4" />
-            註冊新帳號
-          </button>
-        </div>
+                }`}
+            >
+              <UserPlus className="w-4 h-4" />
+              註冊新帳號
+            </button>
+          </div>
+        )}
+
+        {mode === 'forgot' && (
+          <div className="mb-5">
+            <h2 className="text-base font-bold text-foreground">忘記密碼</h2>
+            <p className="text-xs text-muted-foreground mt-1">
+              請輸入您註冊時使用的 Email，我們將寄送重設密碼連結給您。
+            </p>
+          </div>
+        )}
+
+        {mode === 'reset' && (
+          <div className="mb-5">
+            <h2 className="text-base font-bold text-foreground">設定新密碼</h2>
+            <p className="text-xs text-muted-foreground mt-1">
+              請輸入您的新密碼（至少 6 個字元）以完成重設。
+            </p>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-bold text-foreground mb-1.5">Email 信箱</label>
-            <div className="relative">
-              <Mail className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-              />
+          {mode !== 'reset' && (
+            <div>
+              <label className="block text-xs font-bold text-foreground mb-1.5">Email 信箱</label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                />
+              </div>
             </div>
-          </div>
+          )}
 
-          <div>
-            <label className="block text-xs font-bold text-foreground mb-1.5">密碼（至少 6 碼）</label>
-            <div className="relative">
-              <KeyRound className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="請輸入密碼"
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
-              />
+          {mode !== 'forgot' && (
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-bold text-foreground">
+                  {mode === 'reset' ? '新密碼（至少 6 碼）' : '密碼（至少 6 碼）'}
+                </label>
+                {mode === 'login' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('forgot');
+                      setErrorMsg(null);
+                      setInfoMsg(null);
+                    }}
+                    className="text-xs font-medium text-primary hover:underline"
+                  >
+                    忘記密碼？
+                  </button>
+                )}
+              </div>
+              <div className="relative">
+                <KeyRound className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={mode === 'reset' ? '請輸入新密碼' : '請輸入密碼'}
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                />
+              </div>
             </div>
-          </div>
+          )}
+
+          {mode === 'reset' && (
+            <div>
+              <label className="block text-xs font-bold text-foreground mb-1.5">確認新密碼</label>
+              <div className="relative">
+                <KeyRound className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="請再次輸入新密碼"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+                />
+              </div>
+            </div>
+          )}
 
           {errorMsg && (
             <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-destructive text-xs font-medium">
@@ -235,8 +373,30 @@ export function AuthScreen({ initialMode = 'login' }: AuthScreenProps) {
             disabled={loading || !supabaseReady}
             className="w-full py-2.5 rounded-xl bg-primary text-primary-foreground font-bold text-sm hover:opacity-90 disabled:opacity-50 transition-opacity"
           >
-            {loading ? '處理中...' : mode === 'login' ? '登入並同步設定' : '建立帳號並啟用同步'}
+            {loading
+              ? '處理中...'
+              : mode === 'login'
+                ? '登入並同步設定'
+                : mode === 'register'
+                  ? '建立帳號並啟用同步'
+                  : mode === 'forgot'
+                    ? '寄送重設密碼信'
+                    : '更新密碼'}
           </button>
+
+          {(mode === 'forgot' || mode === 'reset') && (
+            <button
+              type="button"
+              onClick={() => {
+                setMode('login');
+                setErrorMsg(null);
+                setInfoMsg(null);
+              }}
+              className="w-full py-2 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+            >
+              返回登入
+            </button>
+          )}
         </form>
       </div>
 

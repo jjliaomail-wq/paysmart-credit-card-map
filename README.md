@@ -72,14 +72,20 @@ PaySmart 是一個基於 **Next.js 16 (Turbopack)** 與 **React 19** 打造的�
 * **自動防雷排序**：高比例回報「此卡不可用」自動移至排序最後並變色警示；高比例回報「整店僅收現金」則將 **💵 現金支付** 自動排第 1 順位。
 * **跨月 / AI 更新淡化**：當評價早於當月或 AI 更新時間，舊評價自動淡化並提示重新評價。
 
-### 8. 📱 行動支付 App 快速喚起與 Supabase 雲端同步
+### 8. 📱 行動支付 App 快速喚起、帳號登入與忘記密碼 / 雲端同步
 * 推薦的行動支付卡片附帶 **「開啟 XXX App」** 快捷連結（支援 LINE Pay、街口、全支付、悠遊付、台灣Pay、Google 錢包等）。
 * 整合 **Supabase**（[`supabase/schema.sql`](supabase/schema.sql)）：支援全民評價匯總、雲端信用卡回饋熱更新 (`cards_config`) 與匿名使用統計 (`usage_events`)。
+* **選用帳號登入與跨平台同步**（`/login`、`/register`、`/profile`）：不登入即可完整使用本機模式；登入後自動同步持卡、支付方式、語系與搜尋偏好（個人 API 金鑰基於安全僅存於本機）。
+* **忘記密碼與 Email 重設密碼**：支援於登入頁（`忘記密碼？` / `/login?mode=forgot`）與個人設定頁（`/profile`「重設密碼（寄信至信箱）」）寄送重設密碼連結至註冊信箱，點擊信件連結導回 `/login?mode=reset` 後即可更新密碼。
 
-### 9. 🌐 在地化與多國語系 (Store Localization)
+### 9. 🏷️ 當前位置推薦常用分類快速篩選
+* 首頁「當前位置推薦」下方固定提供 `全部`、`🏪 超商`、`🍜 餐飲`、`☕ 咖啡` 常用分類快捷按鈕（並動態補充半徑內其他分類）。
+* 採「先依分類與關鍵字篩選半徑內店家、再排序取前 N 筆」機制，點選分類即可快速找出最近目標店家。
+
+### 10. 🌐 在地化與多國語系 (Store Localization)
 * 內建繁體中文、日語 (🇯🇵)、韓語 (🇰🇷)、英語 (🇺🇸) 店家名稱在地化轉換與分類支援。
 
-### 10. 👤 個人中心與 API Key / 配額檢測 (`/profile`)
+### 11. 👤 個人中心與 API Key / 配額檢測 (`/profile`)
 * 支援使用者儲存自有 Gemini API Key 與 Google Maps API Key 於本機（`localStorage`），輸入框旁附有白話用途說明與評價顯示開關。
 * 具備連線測試按鈕、口語化錯誤提示與 **429 配額超限 (Quota Exceeded)** 自動偵測。
 
@@ -89,7 +95,9 @@ PaySmart 是一個基於 **Next.js 16 (Turbopack)** 與 **React 19** 打造的�
 
 | 功能模組 | 實作進度 | 所在檔案 / 說明 |
 | :--- | :---: | :--- |
-| **探索首頁與即時推薦** | 🟢 100% | [`src/app/page.tsx`](src/app/page.tsx)（GPS 定位、80m/1s 防抖、策略切換、即時推薦） |
+| **探索首頁與即時推薦** | 🟢 100% | [`src/app/page.tsx`](src/app/page.tsx)（GPS 定位、80m/1s 防抖、常用分類快速篩選、策略切換、即時推薦） |
+| **帳號登入與忘記密碼** | 🟢 100% | [`src/app/(auth)/login/page.tsx`](src/app/%28auth%29/login/page.tsx)、[`src/app/(auth)/register/page.tsx`](src/app/%28auth%29/register/page.tsx)（登入、註冊、寄送重設密碼信與新密碼設定） |
+| **跨平台雲端同步** | 🟢 100% | [`src/components/auth/AuthSyncProvider.tsx`](src/components/auth/AuthSyncProvider.tsx)、[`src/lib/supabase/settingsSync.ts`](src/lib/supabase/settingsSync.ts)（登入自動雙向同步設定） |
 | **我的錢包與卡片管理** | 🟢 100% | [`src/app/dashboard/page.tsx`](src/app/dashboard/page.tsx)（26 家銀行、卡片搜尋、讚/倒讚查證、自訂行動支付） |
 | **卡片內部設定與方案細則** | 🟢 100% | [`src/app/dashboard/card/[id]/page.tsx`](src/app/dashboard/card/%5Bid%5D/page.tsx)（自訂卡名/基本費率、加碼規則管理） |
 | **權益方案比較組件** | 🟢 100% | [`src/components/features/CardPlanComparison.tsx`](src/components/features/CardPlanComparison.tsx)（台新 7+1、國泰 CUBE、Level 1/2 切換與比較表） |
@@ -163,25 +171,30 @@ flowchart TD
 ```text
 src/
 ├── app/
+│   ├── (auth)/
+│   │   ├── login/page.tsx           # 帳號登入、忘記密碼寄信與重設密碼頁面
+│   │   └── register/page.tsx        # 註冊新帳號頁面
 │   ├── api/
 │   │   ├── places/route.ts          # Google Places (New) 搜尋周邊店家 API 代理
-│   │   └── search-card/route.ts     # Gemini 2.5 Pro AI 智能信用卡權益解析 API
+│   │   └── search-card/route.ts     # Gemini AI 智能信用卡權益解析 API
 │   ├── dashboard/                   # 我的錢包設定
 │   │   ├── page.tsx                 # 錢包首頁：持卡管理、快速方案切換、AI 搜尋新增
 │   │   └── card/[id]/page.tsx       # 卡片詳細設定：方案細則、Level 1/2 切換、加碼規則編輯
 │   ├── location/page.tsx            # Google Maps 全螢幕周邊地圖與店家探索
-│   ├── profile/page.tsx             # 個人設定：Maps / Gemini 金鑰設定、連線測試、語系
+│   ├── profile/page.tsx             # 個人設定：帳號同步 / 重設密碼寄信、Maps / Gemini 金鑰設定與語系
 │   ├── globals.css                  # Tailwind CSS 全局樣式
-│   ├── layout.tsx                   # 全局 Layout（MobileHeader + BottomNav）
-│   └── page.tsx                     # 探索首頁（GPS 距離排序、雙策略模式、即時卡片推薦）
+│   ├── layout.tsx                   # 全局 Layout（MobileHeader + BottomNav + AuthSyncProvider）
+│   └── page.tsx                     # 探索首頁（GPS 距離排序、常用分類篩選、雙策略模式、即時卡片推薦）
 ├── components/
+│   ├── auth/
+│   │   └── AuthSyncProvider.tsx     # Supabase 登入狀態監聽與設定自動同步 Provider
 │   ├── features/
 │   │   ├── AffiliatePromoBanner.tsx   # 推廣神卡橫幅元件
 │   │   ├── CardPlanComparison.tsx     # 核心組件：方案比較表、Level 1/2 切換、一鍵選用方案
 │   │   └── PaymentFeedbackWidget.tsx  # 店家星等評價、支付讚/回報與現金優先警示元件
 │   ├── layout/
 │   │   ├── BottomNav.tsx            # 行動端底部導覽列（探索、附近、錢包、我的）
-│   │   └── MobileHeader.tsx         # 頂部導航標頭
+│   │   └── MobileHeader.tsx         # 頂部導航標頭（含登入 / 雲端同步狀態入口）
 │   └── ui/
 │       ├── button.tsx               # 按鈕共用組件
 │       └── CardAvatar.tsx           # 卡片頭像與銀行漸層縮圖
@@ -190,6 +203,7 @@ src/
 ├── lib/
 │   ├── supabase/
 │   │   ├── client.ts                # Supabase 客戶端連線封裝
+│   │   ├── settingsSync.ts          # 個人設定序列化與雲端同步邏輯
 │   │   └── sync.ts                  # Supabase 雲端同步（評價彙整、cards_config、usage_events）
 │   ├── paymentAppLinks.ts           # 行動支付 App URL Scheme 快速喚起對照
 │   ├── placesCache.ts               # 100m 空間網格快取（12h TTL）與 80m/1s GPS 防抖
