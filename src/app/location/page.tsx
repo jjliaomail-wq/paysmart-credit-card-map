@@ -394,6 +394,9 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
       if (quotaExceeded) setGoogleMapsQuotaExceeded(true);
       if (error) {
         setStoresFetchError(error);
+        if (apiStores.length === 0) {
+          return;
+        }
       }
       let stores: Store[] = apiStores;
       if (stores.length === 0 && !forceRefresh && !userLocation && !currentLocation && !error) {

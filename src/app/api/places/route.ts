@@ -467,7 +467,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    // 開放搜尋周邊可消費店家（排除純行政區、公園、球場、學校、車站、宗教場所等非消費地標）
+    // 僅在 Google 端排除確定支援的行政區類型，其餘非消費場所（公園、球場、學校、廟宇、車站等）由後端 isConsumablePlace 過濾，避免 400 Unsupported types
     const requestBody = {
       excludedTypes: [
         "locality",
@@ -475,17 +475,6 @@ export async function GET(request: Request) {
         "country",
         "administrative_area_level_1",
         "administrative_area_level_2",
-        "park",
-        "playground",
-        "athletic_field",
-        "sports_complex",
-        "stadium",
-        "school",
-        "university",
-        "place_of_worship",
-        "cemetery",
-        "bus_station",
-        "transit_station",
       ],
       maxResultCount: 20,
       rankPreference: "DISTANCE",
