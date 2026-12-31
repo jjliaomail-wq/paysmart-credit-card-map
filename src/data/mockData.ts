@@ -128,14 +128,14 @@ export const mockCards: CreditCard[] = [
     promoHighlight: '新戶享四大常駐權益無上限，餐飲/外送/網購天天享 3%~10% 小樹點！',
     plans: ['集精選', '樂饗購', '玩數位', '趣旅行', '全支付', '慶生月', '秋日遊', '台塑家', '童樂匯', '固定回饋'],
     planDetails: [
-      { name: '集精選', description: '全聯(限實體信用卡)、7-11、全家、中油直營 (2%無上限)', maxRate: 2.0, icon: '🛒', scenarios: '全聯福利中心(實體卡)、7-ELEVEN、全家便利商店、中油直營加油站' },
+      { name: '集精選', description: '全家便利商店、中油直營 (2%無上限·2027年起全聯改全支付/7-11改台塑家)', maxRate: 2.0, icon: '🛒', scenarios: '全家便利商店、中油直營加油站（2027/1起全聯改適用「全支付」方案、7-ELEVEN改適用「台塑家」方案）' },
       { name: '樂饗購', description: '國內各大餐飲美食、外送、各大百貨、藥妝 (3%無上限)', maxRate: 3.0, icon: '🍽️', scenarios: '全台餐飲餐廳、Uber Eats、foodpanda、各大百貨商場、康是美、寶雅' },
       { name: '玩數位', description: '網購(蝦皮/momo)、串流平台、AI訂閱、雙平台 (3%無上限)', maxRate: 3.0, icon: '💻', scenarios: '蝦皮購物、momo購物網、PChome、酷澎、Netflix、Spotify、Disney+、App Store、Google Play、ChatGPT' },
       { name: '趣旅行', description: '海外消費、航空機票、訂房平台、交通Uber/高鐵 (3%無上限)', maxRate: 3.0, icon: '✈️', scenarios: '全球海外實體刷卡、各大航空公司、國內外飯店與訂房網(Agoda/Booking/Klook)、高鐵、Uber' },
       { name: '全支付', description: '全支付電子支付（全聯/大全聯門市與線上，2%無上限）', maxRate: 2.0, icon: '💳', scenarios: '全支付APP綁定於全聯福利中心、大全聯(大潤發)、合作特店門市與線上消費' },
       { name: '慶生月', description: '壽星當月指定聚餐、娛樂、選品最高 10% (無上限)', maxRate: 10.0, icon: '🎂', scenarios: '生日當月指定精選星級餐廳、聚餐名店、KTV、主題樂園等指定特店' },
       { name: '秋日遊', description: '日本實體人氣店、機場免稅、賞楓訂房最高 5%', maxRate: 5.0, icon: '🍂', scenarios: '日本實體人氣店家(唐吉訶德、松本清、Bic Camera等)、機場免稅店' },
-      { name: '台塑家', description: '台塑/台亞/福懋/速邁樂加油站、超商 (2%無上限)', maxRate: 2.0, icon: '⛽', scenarios: '台塑加油站、台亞、福懋、西歐、速邁樂加油站、台塑生醫' },
+      { name: '台塑家', description: '台塑/台亞/福懋/速邁樂加油站、7-ELEVEN 實體門市 (2%無上限·2027)', maxRate: 2.0, icon: '⛽', scenarios: '7-ELEVEN 實體門市、台塑加油站、台亞、福懋、西歐、速邁樂加油站、台塑生醫' },
       { name: '童樂匯', description: '婦幼母嬰用品、才藝樂園、親子飯店最高 10%', maxRate: 10.0, icon: '👶', scenarios: '母嬰婦幼館、兒童才藝教育、親子主題飯店' },
       { name: '固定回饋', description: '國內一般消費 1.2% / 海外 2.5% (無上限·官網#B001)', maxRate: 2.5, icon: '📌', scenarios: '不需切換！國內所有一般消費1.2%無上限、海外實體消費2.5%無上限' },
     ],
@@ -144,10 +144,8 @@ export const mockCards: CreditCard[] = [
       { id: 'cube_b001_general', storeId: 'all', paymentMethod: 'all', extraRate: 0.9, monthlyCap: 0, description: '固定回饋國內一般消費 1.2%（無上限·官網#B001）', isLoginRequired: true, requiredPlan: '固定回饋', excludedStoreIds: ['s1', 's1_mega'] },
       { id: 'cube_b001_overseas', storeId: 'overseas:ALL', paymentMethod: 'all', extraRate: 2.2, monthlyCap: 0, description: '固定回饋海外消費 2.5%（無上限·官網#B001）', isLoginRequired: true, requiredPlan: '固定回饋' },
 
-      // ── 集精選：全聯（限定「實體信用卡刷卡」）2% 無上限 (⚠️ 官網明確排除大全聯，且排除電子支付/第三方支付) ──
-      { id: 'cube_jjx_pxmart_physical', storeId: 's1', paymentMethod: 'physical', extraRate: 2.0, monthlyCap: 0, description: '全聯實體信用卡 2%（集精選·無上限，不含大全聯/不含行動支付）', isLoginRequired: true, requiredPlan: '集精選', excludedStoreIds: ['s1_mega'] },
-      { id: 'cube_jjx_cvs',    storeId: 's2', paymentMethod: 'all', extraRate: 2.0, monthlyCap: 0, description: '超商 2%（集精選·無上限）', isLoginRequired: true, requiredPlan: '集精選' },
-      { id: 'cube_jjx_cat_cvs', storeId: 'all', storeCategory: '超商', paymentMethod: 'all', extraRate: 2.0, monthlyCap: 0, description: '超商 2%（集精選·無上限）', isLoginRequired: true, requiredPlan: '集精選' },
+      // ── 集精選：2027年起改為全家/中油直營 2% 無上限（全聯改「全支付」方案、7-11改「台塑家」方案） ──
+      { id: 'cube_jjx_cat_cvs', storeId: 'all', storeCategory: '超商', paymentMethod: 'all', extraRate: 2.0, monthlyCap: 0, description: '全家等指定超商 2%（集精選·無上限）', isLoginRequired: true, requiredPlan: '集精選', excludedStoreIds: ['s2'] },
 
       // ── 全支付專屬方案：全支付綁定消費 2% 無上限（電子支付首選，支援全聯門市與大全聯）──
       { id: 'cube_pxpay_s1', storeId: 's1', paymentMethod: 'pxpayplus', extraRate: 2.0, monthlyCap: 0, description: '全聯電子支付：全支付綁定 2%（全支付方案·無上限）', isLoginRequired: true, requiredPlan: '全支付' },
@@ -177,8 +175,9 @@ export const mockCards: CreditCard[] = [
       // ── 秋日遊：日本賞楓/人氣店最高 5% ──
       { id: 'cube_autumn_jp', storeId: 'overseas:JP', paymentMethod: 'all', extraRate: 4.7, monthlyCap: 0, description: '日本指定人氣店/機場免稅最高 5%（秋日遊·無上限）', isLoginRequired: true, requiredPlan: '秋日遊' },
 
-      // ── 台塑家：加油/台塑生醫/超商 2% ──
-      { id: 'cube_fpg_cvs', storeId: 'all', storeCategory: '超商', paymentMethod: 'all', extraRate: 1.7, monthlyCap: 0, description: '台塑加油站/超商 2%（台塑家·無上限）', isLoginRequired: true, requiredPlan: '台塑家' },
+      // ── 台塑家：加油/台塑生醫/7-ELEVEN 2% (2027起 7-11 歸入台塑家) ──
+      { id: 'cube_fpg_s2', storeId: 's2', paymentMethod: 'all', extraRate: 1.7, monthlyCap: 0, description: '7-ELEVEN 實體門市 2%（台塑家·2027新制無上限）', isLoginRequired: true, requiredPlan: '台塑家' },
+      { id: 'cube_fpg_cvs', storeId: 'all', storeCategory: '超商', paymentMethod: 'all', extraRate: 1.7, monthlyCap: 0, description: '台塑加油站/7-ELEVEN 2%（台塑家·無上限）', isLoginRequired: true, requiredPlan: '台塑家' },
 
       // ── 童樂匯：婦幼母嬰用品/才藝最高 10% ──
       { id: 'cube_kids_care', storeId: 'all', storeCategory: '生活用品', paymentMethod: 'all', extraRate: 4.7, monthlyCap: 0, description: '母嬰婦幼館/才藝 5%~10%（童樂匯）', isLoginRequired: true, requiredPlan: '童樂匯' },
@@ -200,7 +199,7 @@ export const mockCards: CreditCard[] = [
     planDetails: [
       { name: '簡單選', description: '百大特店 +2% (最高3%·上限1000點)', maxRate: 3.0, icon: '👌' },
       { name: '任意選', description: '自選8家特店 +2.5% (最高3.5%·上限1000點)', maxRate: 3.5, icon: '🎯' },
-      { name: 'UP選', description: '百大特店 +3.5% (最高4.5%·上限5000點)', maxRate: 4.5, icon: '🚀' },
+      { name: 'UP選', description: '百大特店 +3.5% (最高4.5%·上限5000點·2027起訂閱199點/達標免費)', maxRate: 4.5, icon: '🚀' },
     ],
     rewards: [
       // 簡單選：百大通路 3% (加碼每月上限 1000 點)
@@ -248,10 +247,10 @@ export const mockCards: CreditCard[] = [
       { name: '假日刷', description: '國定例假日的一般消費 (2% 回饋)', maxRate: 2.0, icon: '🎉', scenarios: '週六、週日及國定例假日本地一般消費（不屬上述指定通路時，排除超商/全聯）' },
     ],
     rewards: [
-      // ── Chill刷：火鍋燒肉/手搖飲/咖啡最高 10% (每期加碼上限 1000 點；Level 1 降為 1.3%) ──
-      { id: 'rich_chill_hotpot', storeId: 'all', storeCategory: '餐飲', paymentMethod: 'all', extraRate: 9.5, level1ExtraRate: 0.8, monthlyCap: 1000, description: '指定火鍋/燒肉最高 10%（Chill刷·Level 2 上限1000點）', isLoginRequired: true, requiredPlan: 'Chill刷', validUntil: '2026-12-31' },
-      { id: 'rich_chill_drink',  storeId: 'all', storeCategory: '咖啡', paymentMethod: 'all', extraRate: 9.5, level1ExtraRate: 0.8, monthlyCap: 1000, description: '指定手搖飲/咖啡最高 10%（Chill刷·Level 2 上限1000點）', isLoginRequired: true, requiredPlan: 'Chill刷', validUntil: '2026-12-31' },
-      { id: 'rich_chill_sport',  storeId: 'all', storeCategory: '服飾', paymentMethod: 'all', extraRate: 4.5, level1ExtraRate: 0.8, monthlyCap: 1000, description: '運動品牌最高 5%（Chill刷）', isLoginRequired: true, requiredPlan: 'Chill刷', validUntil: '2026-12-31' },
+      // ── Chill刷：火鍋燒肉/手搖飲/咖啡最高 10% (權益延續至 2027/12/31；Level 1 降為 1.3%) ──
+      { id: 'rich_chill_hotpot', storeId: 'all', storeCategory: '餐飲', paymentMethod: 'all', extraRate: 9.5, level1ExtraRate: 0.8, monthlyCap: 1000, description: '指定火鍋/燒肉最高 10%（Chill刷·Level 2 上限1000點）', isLoginRequired: true, requiredPlan: 'Chill刷', validUntil: '2027-12-31' },
+      { id: 'rich_chill_drink',  storeId: 'all', storeCategory: '咖啡', paymentMethod: 'all', extraRate: 9.5, level1ExtraRate: 0.8, monthlyCap: 1000, description: '指定手搖飲/咖啡最高 10%（Chill刷·Level 2 上限1000點）', isLoginRequired: true, requiredPlan: 'Chill刷', validUntil: '2027-12-31' },
+      { id: 'rich_chill_sport',  storeId: 'all', storeCategory: '服飾', paymentMethod: 'all', extraRate: 4.5, level1ExtraRate: 0.8, monthlyCap: 1000, description: '運動品牌最高 5%（Chill刷）', isLoginRequired: true, requiredPlan: 'Chill刷', validUntil: '2027-12-31' },
 
       // ── Pay著刷：台新Pay / LINE Pay / 全盈+Pay 最高 3.8% (每月上限 1000 點；Level 1 降為 1.3%) ──
       { id: 'rich_pay_taishin', storeId: 'all', paymentMethod: 'taishinpay', extraRate: 3.3, level1ExtraRate: 0.8, monthlyCap: 1000, description: '台新Pay 最高 3.8%（Pay著刷·Level 2）', isLoginRequired: true, requiredPlan: 'Pay著刷', excludedStoreIds: ['s1'] },
@@ -448,12 +447,12 @@ export const mockCards: CreditCard[] = [
     planDetails: [
       { name: '簡單選', description: '百大指定通路最高 3%', maxRate: 3.0, icon: '✨' },
       { name: '任意選', description: '自選 8 大通路最高 3.5%', maxRate: 3.5, icon: '🎯' },
-      { name: 'UP選', description: '指定任務達成最高 4.5%', maxRate: 4.5, icon: '🚀' },
+      { name: 'UP選', description: '指定任務達成最高 4.5%（2027/1起訂閱199點/達標免費·不含街口/屈臣氏）', maxRate: 4.5, icon: '🚀' },
     ],
     rewards: [
-      { id: 'uni_1', storeId: 'all', paymentMethod: 'all', extraRate: 2.0, monthlyCap: 1000, description: '簡單選指定通路 3%', isLoginRequired: false, requiredPlan: '簡單選', excludedStoreIds: ['s1'] },
-      { id: 'uni_2', storeId: 'all', paymentMethod: 'all', extraRate: 2.5, monthlyCap: 1000, description: '任意選指定通路 3.5%', isLoginRequired: false, requiredPlan: '任意選', excludedStoreIds: ['s1'] },
-      { id: 'uni_3', storeId: 'all', paymentMethod: 'all', extraRate: 3.5, monthlyCap: 2000, description: 'UP選指定通路 4.5%', isLoginRequired: false, requiredPlan: 'UP選', excludedStoreIds: ['s1'] },
+      { id: 'uni_1', storeId: 'all', paymentMethod: 'all', extraRate: 2.0, monthlyCap: 1000, description: '簡單選指定通路 3%（2027起不含街口/屈臣氏）', isLoginRequired: false, requiredPlan: '簡單選', excludedStoreIds: ['s1', 's3'] },
+      { id: 'uni_2', storeId: 'all', paymentMethod: 'all', extraRate: 2.5, monthlyCap: 1000, description: '任意選指定通路 3.5%（2027起不含街口/屈臣氏）', isLoginRequired: false, requiredPlan: '任意選', excludedStoreIds: ['s1', 's3'] },
+      { id: 'uni_3', storeId: 'all', paymentMethod: 'all', extraRate: 3.5, monthlyCap: 2000, description: 'UP選指定通路 4.5%（2027起不含街口/屈臣氏）', isLoginRequired: false, requiredPlan: 'UP選', excludedStoreIds: ['s1', 's3'] },
     ]
   },
 
