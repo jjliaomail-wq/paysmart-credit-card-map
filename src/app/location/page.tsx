@@ -11,6 +11,7 @@ import { ArrowLeft, MapPin, Navigation, Info, AlertTriangle, Trash2, CheckCircle
 import Link from "next/link";
 import { CardAvatar } from "@/components/ui/CardAvatar";
 import { AffiliatePromoBanner } from "@/components/features/AffiliatePromoBanner";
+import { FreeOpenStreetMap, FreeMapStoreMarker } from "@/components/features/FreeOpenStreetMap";
 import { StorePaymentEditModal } from "@/components/features/StorePaymentEditModal";
 import {
   PaymentVoteControls,
@@ -106,29 +107,114 @@ export default function LocationPage() {
     );
   }
 
-  if (!resolvedMapsApiKey) {
+  return <LocationContent resolvedMapsApiKey={resolvedMapsApiKey} />;
+}
+
+function GoogleMapCanvas({
+  apiKey,
+  initialCenter,
+  userLocation,
+  displayedStores,
+  exploredIdSet,
+  selectedStore,
+  onLoad,
+  onUnmount,
+  onDragEnd,
+  onClick,
+  onStoreClick,
+  onCloseInfo,
+  getMarkerProps,
+  onLoadError,
+}: {
+  apiKey: string;
+  initialCenter: google.maps.LatLngLiteral;
+  userLocation: google.maps.LatLngLiteral | null;
+  displayedStores: Store[];
+  exploredIdSet: Set<string>;
+  selectedStore: Store | null;
+  onLoad: (m: google.maps.Map) => void;
+  onUnmount: () => void;
+  onDragEnd: () => void;
+  onClick: (e: google.maps.MapMouseEvent) => void;
+  onStoreClick: (store: Store) => void;
+  onCloseInfo: () => void;
+  getMarkerProps: (store: Store) => { iconUrl: string; isExplored: boolean };
+  onLoadError: () => void;
+}) {
+  const { isLoaded, loadError } = useJsApiLoader({
+    id: "google-map-script",
+    googleMapsApiKey: apiKey,
+  });
+
+  useEffect(() => {
+    if (loadError) onLoadError();
+  }, [loadError, onLoadError]);
+
+  if (loadError || !isLoaded) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen p-6 text-center max-w-md mx-auto">
-        <div className="w-12 h-12 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-4">
-          <AlertTriangle className="w-6 h-6" />
-        </div>
-        <h2 className="font-bold text-lg mb-2">尚未設定 Google Maps 金鑰</h2>
-        <p className="text-muted-foreground text-sm mb-6 leading-relaxed">
-          請先前往「我的」設定您的 Google Maps API 金鑰，即可顯示附近地圖與探索店家。
-        </p>
-        <div className="flex gap-3">
-          <Link href="/profile" className="px-4 py-2.5 bg-primary text-primary-foreground font-bold rounded-xl text-sm shadow-sm">
-            前往「我的」設定金鑰
-          </Link>
-          <Link href="/" className="px-4 py-2.5 border border-border rounded-xl text-sm font-medium hover:bg-muted">
-            返回首頁
-          </Link>
-        </div>
+      <div className="w-full h-[50vh] flex items-center justify-center">
+        <span className="text-muted-foreground">{loadError ? "切換免費地圖中..." : "載入地圖中..."}</span>
       </div>
     );
   }
 
-  return <LocationContent resolvedMapsApiKey={resolvedMapsApiKey} />;
+  return (
+    <GoogleMap
+      mapContainerStyle={containerStyle}
+      center={initialCenter}
+      zoom={16}
+      onLoad={onLoad}
+      onUnmount={onUnmount}
+      onDragEnd={onDragEnd}
+      onClick={onClick}
+      options={{ disableDefaultUI: true, zoomControl: true }}
+    >
+      {userLocation && (
+        <Marker
+          position={userLocation}
+          icon={{ url: "http://maps.google.com/mapfiles/ms/icons/blue-dot.png" }}
+          zIndex={200}
+        />
+      )}
+
+      {displayedStores.map((store) => {
+        const { iconUrl, isExplored } = getMarkerProps(store);
+        return (
+          <Marker
+            key={store.id}
+            position={{ lat: store.lat, lng: store.lng }}
+            onClick={() => onStoreClick(store)}
+            icon={{
+              url: iconUrl,
+              scaledSize: window.google?.maps ? new window.google.maps.Size(28, 28) : undefined,
+              anchor: window.google?.maps ? new window.google.maps.Point(14, 14) : undefined,
+            }}
+            zIndex={selectedStore?.id === store.id ? 100 : isExplored ? 10 : 1}
+          />
+        );
+      })}
+
+      {selectedStore && (
+        <InfoWindow
+          position={{ lat: selectedStore.lat, lng: selectedStore.lng }}
+          onCloseClick={onCloseInfo}
+        >
+          <div className="p-1 text-black">
+            <div className="flex items-center gap-1.5 mb-0.5">
+              {exploredIdSet.has(selectedStore.id) && (
+                <span
+                  className="inline-block w-2.5 h-2.5 rounded-full flex-shrink-0"
+                  style={{ background: getCategoryColor(selectedStore.category) }}
+                />
+              )}
+              <h3 className="font-bold text-sm">{selectedStore.name}</h3>
+            </div>
+            <p className="text-xs text-gray-500">{selectedStore.category}</p>
+          </div>
+        </InfoWindow>
+      )}
+    </GoogleMap>
+  );
 }
 
 function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string }) {
@@ -174,10 +260,9 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
     fetchStoreSubmissions();
   }, [fetchPromotedCards, fetchCloudCards, fetchCloudFeedback, fetchStoreSubmissions]);
 
-  const { isLoaded, loadError } = useJsApiLoader({
-    id: "google-map-script",
-    googleMapsApiKey: resolvedMapsApiKey,
-  });
+  const [mapLoadFailed, setMapLoadFailed] = useState(false);
+  const [preferFreeMap, setPreferFreeMap] = useState(false);
+  const useFreeMap = !resolvedMapsApiKey || googleMapsQuotaExceeded || mapLoadFailed || preferFreeMap;
 
   const allCards = getMergedCards(cloudCards.length ? cloudCards : mockCards, customCards);
 
@@ -447,35 +532,88 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
   // 探索圓點的 set，方便 O(1) 查詢
   const exploredIdSet = new Set(exploredStores.map((s) => s.id));
 
-  if (loadError) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-screen p-6 text-center max-w-md mx-auto">
-        <div className="w-12 h-12 rounded-full bg-destructive/10 text-destructive flex items-center justify-center mb-4">
-          <AlertTriangle className="w-6 h-6" />
-        </div>
-        <h2 className="font-bold text-lg mb-2">地圖載入失敗</h2>
-        <p className="text-muted-foreground text-sm mb-6 leading-relaxed">
-          Google Maps API 連線失敗，可能因金鑰未設定、無效或<strong>調用額度已達上限 (Quota Exceeded)</strong>。請前往「我的」設定更新金鑰。
-        </p>
-        <div className="flex gap-3">
-          <Link href="/profile" className="px-4 py-2.5 bg-primary text-primary-foreground font-bold rounded-xl text-sm shadow-sm">
-            前往「我的」更新金鑰
-          </Link>
-          <Link href="/" className="px-4 py-2.5 border border-border rounded-xl text-sm font-medium hover:bg-muted">
-            返回首頁
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  const getStoreMarkerVisual = useCallback(
+    (store: Store) => {
+      const isExplored = exploredIdSet.has(store.id);
+      const verifiedSub = pickEffectiveStoreSubmission(storeSubmissions[store.id], authUser?.id);
+      const storeBestCards = getBestCardsForStore(
+        store.id,
+        ownedCardIds,
+        ownedPaymentMethods,
+        allCards,
+        store.category,
+        {
+          strategy: strategyMode,
+          spendAmount,
+          currentDate: new Date(),
+          verifiedSupportedMethods: verifiedSub?.supportedMethods,
+          cashOnly: verifiedSub?.cashOnly,
+        }
+      );
+      const hasBestCard = storeBestCards.length > 0;
+      const catColor = getCategoryColor(store.category);
+      const dotColor = isExplored
+        ? hasBestCard
+          ? catColor
+          : "#6b7280"
+        : hasBestCard
+          ? catColor
+          : "#ef4444";
+      const iconUrl = makeCircleMarker(dotColor, isExplored);
+      return { iconUrl, dotColor, isExplored };
+    },
+    [exploredStores, storeSubmissions, authUser?.id, ownedCardIds, ownedPaymentMethods, allCards, strategyMode, spendAmount]
+  );
+
+  const freeMapMarkers = useMemo<FreeMapStoreMarker[]>(
+    () =>
+      displayedStores.map((store) => {
+        const { dotColor, isExplored } = getStoreMarkerVisual(store);
+        return {
+          store,
+          color: dotColor,
+          isExplored,
+          isSelected: selectedStore?.id === store.id,
+        };
+      }),
+    [displayedStores, getStoreMarkerVisual, selectedStore?.id]
+  );
+
+  const handleFreeMapCenterChange = useCallback(
+    (lat: number, lng: number) => {
+      setCurrentLocation(lat, lng);
+      setUserLocation({ lat, lng });
+      scheduleMovementFetch(lat, lng);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [searchRadius, userNationality]
+  );
 
   return (
     <div className="flex flex-col min-h-screen bg-background max-w-6xl mx-auto w-full">
-      <div className="flex items-center p-4">
-        <Link href="/" className="p-2 -ml-2 text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="w-6 h-6" />
-        </Link>
-        <h1 className="text-2xl font-bold ml-2">搜尋附近店家</h1>
+      <div className="flex items-center justify-between p-4 gap-2">
+        <div className="flex items-center min-w-0">
+          <Link href="/" className="p-2 -ml-2 text-muted-foreground hover:text-foreground">
+            <ArrowLeft className="w-6 h-6" />
+          </Link>
+          <h1 className="text-2xl font-bold ml-2 truncate">搜尋附近店家</h1>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            if (!resolvedMapsApiKey) return;
+            setMapLoadFailed(false);
+            setPreferFreeMap((v) => !v);
+          }}
+          disabled={!resolvedMapsApiKey}
+          className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-colors whitespace-nowrap ${useFreeMap
+              ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+              : "bg-card border-border text-muted-foreground hover:text-foreground"
+            }`}
+          title={resolvedMapsApiKey ? "切換 Google 地圖 / 免費 OpenStreetMap" : "目前無 Google 金鑰，已自動啟用免費地圖"}
+        >
+          {useFreeMap ? "🆓 免費地圖 (OSM)" : "Google 地圖"}
+        </button>
       </div>
 
       {/* 更改搜尋位置列 */}
@@ -523,120 +661,52 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
         <div className="lg:col-span-7 flex flex-col">
           {/* ── 地圖 ── */}
           <div className="relative mb-4 shadow-sm border rounded-2xl overflow-hidden bg-muted">
-            {!isLoaded ? (
-              <div className="w-full h-[50vh] flex items-center justify-center">
-                <span className="text-muted-foreground">載入地圖中...</span>
-              </div>
+            {useFreeMap ? (
+              <FreeOpenStreetMap
+                center={userLocation || currentLocation || initialCenter}
+                userLocation={userLocation}
+                markers={freeMapMarkers}
+                onSelectStore={handleStoreClick}
+                onCenterChange={handleFreeMapCenterChange}
+              />
             ) : (
-              <>
-                <GoogleMap
-                  mapContainerStyle={containerStyle}
-                  center={initialCenter}
-                  zoom={16}
-                  onLoad={onLoad}
-                  onUnmount={onUnmount}
-                  onDragEnd={handleMapDragEnd}
-                  onClick={handleMapClick}
-                  options={{ disableDefaultUI: true, zoomControl: true }}
-                >
-                  {/* 使用者位置 */}
-                  {userLocation && (
-                    <Marker
-                      position={userLocation}
-                      icon={{ url: "http://maps.google.com/mapfiles/ms/icons/blue-dot.png" }}
-                      zIndex={200}
-                    />
-                  )}
-
-                  {/* 店家 Marker */}
-                  {displayedStores.map((store) => {
-                    const isExplored = exploredIdSet.has(store.id);
-                    const verifiedSub = pickEffectiveStoreSubmission(storeSubmissions[store.id], authUser?.id);
-                    const storeBestCards = getBestCardsForStore(
-                      store.id,
-                      ownedCardIds,
-                      ownedPaymentMethods,
-                      allCards,
-                      store.category,
-                      {
-                        strategy: strategyMode,
-                        spendAmount,
-                        currentDate: new Date(),
-                        verifiedSupportedMethods: verifiedSub?.supportedMethods,
-                        cashOnly: verifiedSub?.cashOnly,
-                      }
-                    );
-                    const hasBestCard = storeBestCards.length > 0;
-                    const catColor = getCategoryColor(store.category);
-
-                    // 圖示優先順序：已探索且有最佳卡 → 綠圈✓ | 已探索無卡 → 灰圈✓ | 未探索有卡 → 彩色圓 | 未探索 → 紅圓
-                    let iconUrl: string;
-                    if (isExplored) {
-                      iconUrl = makeCircleMarker(hasBestCard ? catColor : "#6b7280", true);
-                    } else if (hasBestCard) {
-                      iconUrl = makeCircleMarker(catColor, false);
-                    } else {
-                      iconUrl = makeCircleMarker("#ef4444", false);
-                    }
-
-                    return (
-                      <Marker
-                        key={store.id}
-                        position={{ lat: store.lat, lng: store.lng }}
-                        onClick={() => handleStoreClick(store)}
-                        icon={{
-                          url: iconUrl,
-                          scaledSize: window.google?.maps ? new window.google.maps.Size(28, 28) : undefined,
-                          anchor: window.google?.maps ? new window.google.maps.Point(14, 14) : undefined,
-                        }}
-                        zIndex={selectedStore?.id === store.id ? 100 : isExplored ? 10 : 1}
-                      />
-                    );
-                  })}
-
-                  {/* Info Window */}
-                  {selectedStore && (
-                    <InfoWindow
-                      position={{ lat: selectedStore.lat, lng: selectedStore.lng }}
-                      onCloseClick={() => setSelectedStore(null)}
-                    >
-                      <div className="p-1 text-black">
-                        <div className="flex items-center gap-1.5 mb-0.5">
-                          {exploredIdSet.has(selectedStore.id) && (
-                            <span
-                              className="inline-block w-2.5 h-2.5 rounded-full flex-shrink-0"
-                              style={{ background: getCategoryColor(selectedStore.category) }}
-                            />
-                          )}
-                          <h3 className="font-bold text-sm">{selectedStore.name}</h3>
-                        </div>
-                        <p className="text-xs text-gray-500">{selectedStore.category}</p>
-                      </div>
-                    </InfoWindow>
-                  )}
-                </GoogleMap>
-
-                {/* 手動重新搜尋此區域按鈕 */}
-                <button
-                  onClick={handleManualRefreshArea}
-                  disabled={isRefreshingArea}
-                  className="absolute bottom-4 left-4 bg-background/95 backdrop-blur border shadow-md px-3 py-2 rounded-full text-xs font-bold text-foreground hover:bg-muted transition-colors flex items-center gap-1.5 disabled:opacity-60"
-                  aria-label="手動重新搜尋此區域"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 text-primary ${isRefreshingArea ? "animate-spin" : ""}`} />
-                  {isRefreshingArea ? "搜尋中..." : "重新搜尋此區域"}
-                </button>
-
-                {/* 定位按鈕 */}
-                <button
-                  onClick={locateUser}
-                  className="absolute bottom-4 right-4 bg-background border shadow-md p-3 rounded-full text-foreground hover:bg-muted transition-colors"
-                  aria-label="定位"
-                >
-                  <Navigation className="w-5 h-5 text-primary" />
-                </button>
-              </>
+              <GoogleMapCanvas
+                apiKey={resolvedMapsApiKey}
+                initialCenter={initialCenter}
+                userLocation={userLocation}
+                displayedStores={displayedStores}
+                exploredIdSet={exploredIdSet}
+                selectedStore={selectedStore}
+                onLoad={onLoad}
+                onUnmount={onUnmount}
+                onDragEnd={handleMapDragEnd}
+                onClick={handleMapClick}
+                onStoreClick={handleStoreClick}
+                onCloseInfo={() => setSelectedStore(null)}
+                getMarkerProps={getStoreMarkerVisual}
+                onLoadError={() => setMapLoadFailed(true)}
+              />
             )}
+
+            {/* 手動重新搜尋此區域按鈕 */}
+            <button
+              onClick={handleManualRefreshArea}
+              disabled={isRefreshingArea}
+              className="absolute bottom-4 left-4 z-[450] bg-background/95 backdrop-blur border shadow-md px-3 py-2 rounded-full text-xs font-bold text-foreground hover:bg-muted transition-colors flex items-center gap-1.5 disabled:opacity-60"
+              aria-label="手動重新搜尋此區域"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-primary ${isRefreshingArea ? "animate-spin" : ""}`} />
+              {isRefreshingArea ? "搜尋中..." : "重新搜尋此區域"}
+            </button>
+
+            {/* 定位按鈕 */}
+            <button
+              onClick={locateUser}
+              className="absolute bottom-4 right-4 z-[450] bg-background border shadow-md p-3 rounded-full text-foreground hover:bg-muted transition-colors"
+              aria-label="定位"
+            >
+              <Navigation className="w-5 h-5 text-primary" />
+            </button>
           </div>
 
           {/* ── 探索紀錄圓點列 ── */}

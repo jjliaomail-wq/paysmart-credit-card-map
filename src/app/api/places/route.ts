@@ -116,6 +116,130 @@ function isConsumablePlace(name: string, types: string[] = [], primaryType = '')
   return true;
 }
 
+function mapBrandStore(
+  rawId: string,
+  name: string,
+  defaultCategory: string
+): { id: string; category: string } {
+  let id = rawId;
+  let category = defaultCategory;
+  if (name.includes('大全聯') || name.includes('大潤發') || name.toLowerCase().includes('mega px mart') || name.toLowerCase().includes('rt-mart')) {
+    id = 's1_mega';
+    category = '量販';
+  } else if (name.includes('全聯') || name.toLowerCase().includes('px mart')) {
+    id = 's1';
+    category = '超市';
+  } else if (name.toUpperCase().includes('7-ELEVEN') || name.includes('7-11') || name.includes('統一超商')) {
+    id = 's2';
+    category = '超商';
+  } else if (name.includes('屈臣氏') || name.toLowerCase().includes('watsons')) {
+    id = 's3';
+    category = '藥妝';
+  } else if (name.includes('星巴克') || name.toLowerCase().includes('starbucks')) {
+    id = 's4';
+    category = '咖啡';
+  } else if (name.includes('麥當勞') || name.toLowerCase().includes('mcdonald')) {
+    id = 's5';
+    category = '餐飲';
+  } else if (name.includes('康是美') || name.toLowerCase().includes('cosmed')) {
+    id = 's6';
+    category = '藥妝';
+  } else if (name.includes('全家') || name.toLowerCase().includes('familymart')) {
+    id = 's7';
+    category = '超商';
+  }
+  return { id, category };
+}
+
+async function queryOsmLocation(queryText: string): Promise<{ name: string; lat: number; lng: number } | null> {
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(queryText)}`,
+      {
+        headers: { 'User-Agent': 'PaySmartCreditMap/1.0' },
+        signal: AbortSignal.timeout(6000),
+      }
+    );
+    if (!res.ok) return null;
+    const rows = (await res.json()) as Array<{ display_name?: string; lat?: string; lon?: string }>;
+    const first = rows?.[0];
+    if (!first?.lat || !first?.lon) return null;
+    const lat = parseFloat(first.lat);
+    const lng = parseFloat(first.lon);
+    if (Number.isNaN(lat) || Number.isNaN(lng)) return null;
+    return { name: first.display_name || queryText, lat, lng };
+  } catch {
+    return null;
+  }
+}
+
+function mapOsmTagsToCategory(tags: Record<string, string>): string {
+  const shop = tags.shop || '';
+  const amenity = tags.amenity || '';
+  if (shop === 'convenience') return '超商';
+  if (shop === 'supermarket') return '超市';
+  if (shop === 'department_store' || shop === 'mall') return '百貨';
+  if (shop === 'bakery') return '烘焙甜點';
+  if (shop === 'chemist' || amenity === 'pharmacy') return '藥妝';
+  if (shop === 'clothes' || shop === 'fashion') return '服飾';
+  if (shop === 'electronics' || shop === 'mobile_phone') return '3C';
+  if (shop === 'books') return '書店';
+  if (amenity === 'cafe') return '咖啡';
+  if (amenity === 'restaurant' || amenity === 'fast_food' || amenity === 'food_court') return '餐飲';
+  if (amenity === 'fuel') return '加油站';
+  if (amenity === 'clinic' || amenity === 'hospital' || amenity === 'dentist') return '醫療診所';
+  if (shop === 'hairdresser' || shop === 'beauty') return '美容美髮';
+  if (shop) return '商店';
+  return '一般店家';
+}
+
+async function queryOsmOverpassStores(lat: number, lng: number, radiusMeters: number): Promise<RawStoreEntry[]> {
+  try {
+    const r = Math.min(2000, Math.max(150, Math.round(radiusMeters)));
+    const ql = `[out:json][timeout:8];(node["shop"]["name"](around:${r},${lat},${lng});node["amenity"~"^(restaurant|cafe|fast_food|pharmacy|fuel|clinic|dentist|bank)$"]["name"](around:${r},${lat},${lng});way["shop"]["name"](around:${r},${lat},${lng});way["amenity"~"^(restaurant|cafe|fast_food|pharmacy|fuel)$"]["name"](around:${r},${lat},${lng}););out center 25;`;
+    const res = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: `data=${encodeURIComponent(ql)}`,
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return [];
+    const json = (await res.json()) as {
+      elements?: Array<{
+        type: string;
+        id: number;
+        lat?: number;
+        lon?: number;
+        center?: { lat?: number; lon?: number };
+        tags?: Record<string, string>;
+      }>;
+    };
+    const nowTs = Date.now();
+    const out: RawStoreEntry[] = [];
+    for (const el of json.elements || []) {
+      const tags = el.tags || {};
+      const name = tags.name?.trim();
+      const sLat = el.lat ?? el.center?.lat;
+      const sLng = el.lon ?? el.center?.lon;
+      if (!name || typeof sLat !== 'number' || typeof sLng !== 'number') continue;
+      if (!isConsumablePlace(name)) continue;
+      const mapped = mapBrandStore(`osm_${el.type}_${el.id}`, name, mapOsmTagsToCategory(tags));
+      out.push({
+        id: mapped.id,
+        name,
+        category: mapped.category,
+        lat: sLat,
+        lng: sLng,
+        address: '',
+        updatedAt: nowTs,
+      });
+    }
+    return out.slice(0, 20);
+  } catch {
+    return [];
+  }
+}
+
 function getServerGridKey(lat: number, lng: number): string {
   return `${lat.toFixed(3)}:${lng.toFixed(3)}`;
 }
@@ -239,53 +363,49 @@ export async function GET(request: Request) {
   const lang = searchParams.get('lang') || 'zh-TW';
   const forceRefresh = searchParams.get('forceRefresh') === '1';
 
-  // 若帶入 q 參數，使用 Places API (New) Text Search 查詢目標地點座標（供「更改位置」使用）
+  // 若帶入 q 參數，優先用 Google Places Text Search，無金鑰或失敗時自動降級為免費 OSM Nominatim
   if (queryText) {
     const apiKey = clientApiKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-    if (!apiKey) {
-      return NextResponse.json(
-        { error: '尚未設定 Google Maps API 金鑰，請先至「我的」頁面進行設定。', missingKey: true },
-        { status: 400 }
-      );
-    }
-    try {
-      const textRes = await fetch('https://places.googleapis.com/v1/places:searchText', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Goog-Api-Key': apiKey,
-          'X-Goog-FieldMask': 'places.displayName,places.location',
-        },
-        body: JSON.stringify({
-          textQuery: queryText,
-          languageCode: lang,
-          maxResultCount: 1,
-        }),
-      });
-      const textData = (await textRes.json()) as {
-        places?: Array<{ displayName?: { text?: string }; location?: { latitude?: number; longitude?: number } }>;
-        error?: { message?: string };
-      };
-      if (!textRes.ok) {
-        return NextResponse.json(
-          { error: textData.error?.message || '地點搜尋失敗' },
-          { status: textRes.status }
-        );
+    if (apiKey) {
+      try {
+        const textRes = await fetch('https://places.googleapis.com/v1/places:searchText', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Goog-Api-Key': apiKey,
+            'X-Goog-FieldMask': 'places.displayName,places.location',
+          },
+          body: JSON.stringify({
+            textQuery: queryText,
+            languageCode: lang,
+            maxResultCount: 1,
+          }),
+        });
+        if (textRes.ok) {
+          const textData = (await textRes.json()) as {
+            places?: Array<{ displayName?: { text?: string }; location?: { latitude?: number; longitude?: number } }>;
+          };
+          const first = textData.places?.[0];
+          if (first?.location?.latitude && first?.location?.longitude) {
+            return NextResponse.json({
+              location: {
+                name: first.displayName?.text || queryText,
+                lat: first.location.latitude,
+                lng: first.location.longitude,
+              },
+            });
+          }
+        }
+      } catch {
+        // 降級改用免費 OSM Nominatim
       }
-      const first = textData.places?.[0];
-      if (!first?.location?.latitude || !first?.location?.longitude) {
-        return NextResponse.json({ error: `找不到「${queryText}」的位置` }, { status: 404 });
-      }
-      return NextResponse.json({
-        location: {
-          name: first.displayName?.text || queryText,
-          lat: first.location.latitude,
-          lng: first.location.longitude,
-        },
-      });
-    } catch {
-      return NextResponse.json({ error: '地點搜尋發生錯誤' }, { status: 500 });
     }
+
+    const osmLoc = await queryOsmLocation(queryText);
+    if (osmLoc) {
+      return NextResponse.json({ location: osmLoc, fromOsm: true });
+    }
+    return NextResponse.json({ error: `找不到「${queryText}」的位置` }, { status: 404 });
   }
 
   if (!lat || !lng) {
@@ -333,8 +453,14 @@ export async function GET(request: Request) {
       const stores = dbStores.map((s) => getLocalizedStore(s, lang));
       return NextResponse.json({ stores, fromDbFallback: true, missingKey: true });
     }
+    const osmStores = await queryOsmOverpassStores(latNum, lngNum, radiusNum);
+    if (osmStores.length > 0) {
+      await upsertDbStores(osmStores, serverGridKey);
+      const stores = osmStores.map((s) => getLocalizedStore(s, lang));
+      return NextResponse.json({ stores, fromOsmFallback: true, missingKey: true });
+    }
     return NextResponse.json({
-      error: '尚未設定 Google Maps API 金鑰，請先至「我的」頁面進行設定。',
+      error: '尚未設定 Google Maps API 金鑰（且此區暫無免費地圖店家資料），請至「我的」設定金鑰或移動至其他區域。',
       missingKey: true,
       stores: []
     }, { status: 400 });
@@ -410,7 +536,7 @@ export async function GET(request: Request) {
         errMsg.toLowerCase().includes('not enabled');
 
       if (isQuota || isKeyInvalid || !response.ok) {
-        // 即使 API 額度滿了或發生錯誤，優先從 Supabase 資料庫撈取歷史店家資料讓使用者照常查回饋
+        // 即使 API 額度滿了或發生錯誤，優先從 Supabase 資料庫撈取歷史店家資料，其次使用免費 OSM Overpass
         const dbStores = await queryDbStores(latNum, lngNum, radiusNum);
         if (dbStores.length > 0) {
           const stores = dbStores.map((s) => getLocalizedStore(s, lang));
@@ -418,6 +544,20 @@ export async function GET(request: Request) {
             {
               stores,
               fromDbFallback: true,
+              isQuotaExceeded: isQuota,
+              quotaType: isQuota ? 'google_maps' : undefined,
+            },
+            { status: 200 }
+          );
+        }
+        const osmStores = await queryOsmOverpassStores(latNum, lngNum, radiusNum);
+        if (osmStores.length > 0) {
+          await upsertDbStores(osmStores, serverGridKey);
+          const stores = osmStores.map((s) => getLocalizedStore(s, lang));
+          return NextResponse.json(
+            {
+              stores,
+              fromOsmFallback: true,
               isQuotaExceeded: isQuota,
               quotaType: isQuota ? 'google_maps' : undefined,
             },
