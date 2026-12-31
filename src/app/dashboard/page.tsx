@@ -21,8 +21,39 @@ const TAIWAN_BANKS = [
   "第一銀行", "華南銀行", "彰化銀行", "合作金庫", "土地銀行",
   "臺灣企銀", "臺灣銀行", "上海商銀", "遠東商銀", "凱基銀行",
   "新光銀行", "王道銀行", "樂天信用卡", "渣打銀行", "陽信銀行",
-  "美國運通", "自訂銀行"
+  "台中銀行", "元大銀行", "美國運通", "自訂銀行"
 ];
+
+const BANK_OFFICIAL_CARD_URLS: Record<string, string> = {
+  "中國信託": "https://www.ctbcbank.com/twrbo/zh_tw/cc_index/cc_product/cc_introduction_index.html",
+  "國泰世華": "https://www.cathay-cube.com.tw/cathaybk/personal/product/credit-card/cards",
+  "玉山銀行": "https://www.esunbank.com/zh-tw/personal/credit-card/intro",
+  "台北富邦": "https://www.fubon.com/banking/personal/credit_card/all_card/all_card.htm",
+  "台新銀行": "https://www.taishinbank.com.tw/TSB/personal/credit/intro/overview/",
+  "永豐銀行": "https://bank.sinopac.com/sinopacBT/personal/credit-card/introduction/list.html",
+  "聯邦銀行": "https://card.ubot.com.tw/eCard/CreditCard/index.aspx",
+  "星展銀行": "https://www.dbs.com.tw/personal-zh/cards/credit-cards/default.page",
+  "匯豐銀行": "https://www.hsbc.com.tw/credit-cards/",
+  "兆豐銀行": "https://www.megabank.com.tw/personal/credit-card/card/overview",
+  "第一銀行": "https://card.firstbank.com.tw/sites/card/TouchPortal",
+  "華南銀行": "https://www.hncb.com.tw/wps/portal/HNCB/card/card-intro",
+  "彰化銀行": "https://www.bankchb.com/frontend/bonusDetail.html",
+  "合作金庫": "https://www.tcb-bank.com.tw/personal-banking/credit-card/intro/overview",
+  "土地銀行": "https://www.landbank.com.tw/",
+  "臺灣企銀": "https://www.tbb.com.tw/",
+  "臺灣銀行": "https://www.bot.com.tw/",
+  "上海商銀": "https://www.scsb.com.tw/content/card/card03.html",
+  "遠東商銀": "https://www.feib.com.tw/foreign-exchange/credit-card",
+  "凱基銀行": "https://www.kgibank.com.tw/zh-tw/personal/credit-card",
+  "新光銀行": "https://www.skbank.com.tw/",
+  "王道銀行": "https://www.o-bank.com/retail/debit-card",
+  "樂天信用卡": "https://www.card.rakuten.com.tw/",
+  "渣打銀行": "https://www.sc.com/tw/credit-cards/",
+  "陽信銀行": "https://www.sunnybank.com.tw/",
+  "台中銀行": "https://www.tcbbank.com.tw/",
+  "元大銀行": "https://www.yuantabank.com.tw/",
+  "美國運通": "https://www.americanexpress.com/zh-tw/credit-cards/all-cards/",
+};
 
 const CARD_DOWNVOTE_REASONS = [
   { id: 'rate_error', label: '回饋比例有誤', desc: '實際趴數或加碼與卡片不同' },
@@ -101,6 +132,42 @@ export default function DashboardPage() {
   const [aiPreview, setAiPreview] = useState<AICardPreview | null>(null);
   const [aiError, setAiError] = useState<string | null>(null);
 
+  // 依銀行 AI 列出全部信用卡
+  const [bankDiscoveryMap, setBankDiscoveryMap] = useState<
+    Record<string, { officialUrl?: string; cards: Array<{ name: string; baseRate: number; overseasBaseRate: number; highlight?: string }> }>
+  >({});
+  const [discoveringBank, setDiscoveringBank] = useState<string | null>(null);
+  const [bankDiscoveryError, setBankDiscoveryError] = useState<string | null>(null);
+
+  const handleDiscoverBankCards = async (bank: string) => {
+    setDiscoveringBank(bank);
+    setBankDiscoveryError(null);
+    try {
+      const res = await fetch("/api/search-card", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bank, mode: "list_bank_cards", apiKey: geminiApiKey }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        if (data.isQuotaExceeded || res.status === 429) setGeminiQuotaExceeded(true);
+        setBankDiscoveryError(data.error || "查詢銀行信用卡失敗");
+        return;
+      }
+      setBankDiscoveryMap((prev) => ({
+        ...prev,
+        [bank]: {
+          officialUrl: data.officialUrl,
+          cards: Array.isArray(data.cards) ? data.cards : [],
+        },
+      }));
+    } catch {
+      setBankDiscoveryError("網路錯誤，請稍後再試");
+    } finally {
+      setDiscoveringBank(null);
+    }
+  };
+
   // Section collapse
   const [showAddSection, setShowAddSection] = useState(ownedCardIds.length === 0);
 
@@ -155,6 +222,7 @@ export default function DashboardPage() {
       name: aiPreview.name,
       bank: aiPreview.bank,
       imageUrl: aiPreview.imageUrl || "https://images.unsplash.com/photo-1563013544-824eae8a5946?w=400&q=80",
+      officialUrl: (aiPreview as { officialUrl?: string }).officialUrl || undefined,
       baseRate: aiPreview.baseRate || 1.0,
       overseasBaseRate: aiPreview.overseasBaseRate || 1.0,
       plans: aiPreview.plans || [],
@@ -189,6 +257,7 @@ export default function DashboardPage() {
         name: data.name || newCardName.trim(),
         bank: data.bank || addingBank,
         imageUrl: data.imageUrl || "https://images.unsplash.com/photo-1563013544-824eae8a5946?w=400&q=80",
+        officialUrl: data.officialUrl || undefined,
         baseRate: data.baseRate || 1.0,
         overseasBaseRate: data.overseasBaseRate || 1.0,
         plans: data.plans || [],
@@ -491,10 +560,22 @@ export default function DashboardPage() {
                           />
                           <div className="flex flex-wrap gap-1.5">
                             <a
+                              href={
+                                card.officialUrl ||
+                                `https://www.google.com/search?q=${encodeURIComponent(`${card.bank} ${targetName} 官網 信用卡 回饋`)}`
+                              }
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex-1 min-w-[120px] flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-background border border-border text-xs font-bold hover:bg-muted transition-colors"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5 text-primary" />
+                              {card.officialUrl ? "銀行官網" : "搜銀行官網"}
+                            </a>
+                            <a
                               href={googleUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="flex-1 min-w-[140px] flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-background border border-border text-xs font-bold hover:bg-muted transition-colors"
+                              className="flex-1 min-w-[120px] flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-background border border-border text-xs font-bold hover:bg-muted transition-colors"
                             >
                               <Search className="w-3.5 h-3.5 text-primary" />
                               Google 搜最新回饋
@@ -863,6 +944,100 @@ export default function DashboardPage() {
 
                     {isExpanded && (
                       <div className="p-4 bg-background border-t border-border space-y-3 animate-in fade-in slide-in-from-top-2 duration-200">
+                        {/* 銀行官網與全卡搜尋快捷列 */}
+                        <div className="flex flex-wrap gap-2 pb-2 border-b border-border/60">
+                          {BANK_OFFICIAL_CARD_URLS[bank] && (
+                            <a
+                              href={BANK_OFFICIAL_CARD_URLS[bank]}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/15 text-xs font-bold transition-colors"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              {bank} 官網信用卡總覽
+                            </a>
+                          )}
+                          <a
+                            href={`https://www.google.com/search?q=${encodeURIComponent(`${bank} 所有信用卡 官網 回饋`)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted text-xs font-bold text-foreground transition-colors"
+                          >
+                            <Search className="w-3.5 h-3.5 text-primary" />
+                            Google 搜該行全部信用卡
+                          </a>
+                          {geminiApiKey && !geminiQuotaExceeded && bank !== "自訂銀行" && (
+                            <button
+                              type="button"
+                              onClick={() => handleDiscoverBankCards(bank)}
+                              disabled={discoveringBank === bank}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-bold disabled:opacity-50 transition-colors"
+                            >
+                              {discoveringBank === bank ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Sparkles className="w-3.5 h-3.5" />
+                              )}
+                              {discoveringBank === bank ? "搜尋官網中..." : "AI 列出該行全部信用卡"}
+                            </button>
+                          )}
+                        </div>
+
+                        {bankDiscoveryError && discoveringBank === null && (
+                          <p className="text-xs text-destructive font-medium">{bankDiscoveryError}</p>
+                        )}
+
+                        {bankDiscoveryMap[bank]?.cards?.length > 0 && (
+                          <div className="p-3 rounded-xl bg-indigo-500/5 border border-indigo-500/25 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-bold text-indigo-700 dark:text-indigo-300">
+                                AI 官網搜尋結果（點擊即可加入錢包）
+                              </span>
+                            </div>
+                            <div className="space-y-1.5">
+                              {bankDiscoveryMap[bank].cards.map((dc, idx) => {
+                                const alreadyExists = allCards.some((c) => c.name === dc.name);
+                                return (
+                                  <div
+                                    key={`${dc.name}-${idx}`}
+                                    className="flex items-center justify-between gap-2 p-2 rounded-lg bg-background border border-border/70 text-xs"
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="font-bold text-foreground truncate">{dc.name}</p>
+                                      {dc.highlight && (
+                                        <p className="text-[11px] text-muted-foreground truncate">{dc.highlight}</p>
+                                      )}
+                                    </div>
+                                    {alreadyExists ? (
+                                      <span className="text-[10px] font-bold text-emerald-600 px-2 py-0.5 bg-emerald-500/10 rounded-full flex-shrink-0">
+                                        已存在清單
+                                      </span>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          addNewCard({
+                                            name: dc.name,
+                                            bank,
+                                            imageUrl: "",
+                                            officialUrl: bankDiscoveryMap[bank].officialUrl || BANK_OFFICIAL_CARD_URLS[bank],
+                                            baseRate: dc.baseRate || 1.0,
+                                            overseasBaseRate: dc.overseasBaseRate || 1.5,
+                                            rewards: [],
+                                          });
+                                        }}
+                                        className="flex-shrink-0 px-2.5 py-1 rounded-lg bg-primary text-primary-foreground font-bold text-[11px] hover:opacity-90"
+                                      >
+                                        + 加入
+                                      </button>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
                         {bankCards.length > 0 ? (
                           bankCards.map((card) => {
                             const isOwned = ownedCardIds.includes(card.id);

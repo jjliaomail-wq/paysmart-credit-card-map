@@ -20,11 +20,12 @@ import { useCardStore } from '@/store/useCardStore';
 import {
   submitStorePaymentRevision,
   voteStorePaymentSubmission,
+  upsertCachedStoreToSupabase,
   StorePaymentSubmission,
 } from '@/lib/supabase/sync';
 
 interface StorePaymentEditModalProps {
-  store: Pick<Store, 'id' | 'name' | 'category'> | null;
+  store: (Pick<Store, 'id' | 'name' | 'category'> & { lat?: number; lng?: number }) | null;
   onClose: () => void;
 }
 
@@ -119,6 +120,7 @@ export function StorePaymentEditModal({ store, onClose }: StorePaymentEditModalP
       type: 'ok',
       text: '已送出修訂！經 2~3 位網友實測回饋正確後，將自動生效並發放 +10 積分給您。',
     });
+    void upsertCachedStoreToSupabase(store);
     await fetchStoreSubmissions();
   };
 

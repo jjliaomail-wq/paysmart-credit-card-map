@@ -20,7 +20,7 @@ import {
   isHighCashOnlyRatio,
   isPaymentOptionUnusable,
 } from "@/components/features/PaymentFeedbackWidget";
-import { makePaymentFeedbackKey } from "@/lib/supabase/sync";
+import { makePaymentFeedbackKey, upsertCachedStoreToSupabase } from "@/lib/supabase/sync";
 import { getPaymentAppLink, launchPaymentApp } from "@/lib/paymentAppLinks";
 
 const QUICK_CATEGORIES = [
@@ -158,6 +158,7 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
     cloudFeedbackByTarget,
     fetchCloudFeedback,
     searchRadius,
+    setSearchRadius,
     searchResultLimit,
     manualFloor,
     setManualFloor,
@@ -265,8 +266,21 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
 
   const handleStoreClick = (store: Store) => {
     setSelectedStore(store);
-    // 記錄探索
+    // 記錄探索並同步存入 Supabase cached_stores，減少後續 Google API 使用
     markStoreExplored({ id: store.id, name: store.name, category: store.category });
+    void upsertCachedStoreToSupabase(store);
+  };
+
+  const handleRadiusChange = (nextRadius: number) => {
+    const prevRadius = searchRadius || 500;
+    setSearchRadius(nextRadius);
+    if (nextRadius > prevRadius) {
+      const refLat = userLocation?.lat ?? currentLocation?.lat ?? defaultCenter.lat;
+      const refLng = userLocation?.lng ?? currentLocation?.lng ?? defaultCenter.lng;
+      if (shouldFetchForMovement(refLat, refLng, userNationality || "zh-TW", nextRadius)) {
+        void fetchStoresData(refLat, refLng, false);
+      }
+    }
   };
 
   const fetchStoresData = async (lat: number, lng: number, forceRefresh = false) => {
@@ -585,6 +599,32 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
           </div>
         )}
 
+        {/* ── 搜尋範圍 (半徑) 調整 ── */}
+        <div className="mb-2.5 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
+          <span className="text-xs font-bold text-muted-foreground flex-shrink-0 mr-1">
+            📏 範圍：
+          </span>
+          {[
+            { value: 200, label: "200m" },
+            { value: 500, label: "500m" },
+            { value: 1000, label: "1km" },
+            { value: 2000, label: "2km" },
+          ].map((opt) => (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => handleRadiusChange(opt.value)}
+              className={`flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-bold border transition-all ${
+                (searchRadius || 500) === opt.value
+                  ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+                  : "bg-card border-border text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
         {/* ── 定位高度 (樓層) 調整 ── */}
         <div className="mb-3 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
           <span className="text-xs font-bold text-muted-foreground flex-shrink-0 mr-1">
@@ -709,6 +749,14 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
                       ✓ 已探索
                     </span>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setEditingStore(selectedStore)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 hover:bg-primary/20 text-primary text-[11px] font-bold flex-shrink-0 transition-colors"
+                  >
+                    <Pencil className="w-3 h-3" />
+                    修改支付／回饋
+                  </button>
                 </div>
 
                 {ownedCardIds.length === 0 ? (

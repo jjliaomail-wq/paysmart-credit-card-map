@@ -560,3 +560,35 @@ export async function redeemMerchantPerk(perkId: string): Promise<{
   }
 }
 
+/**
+ * 將店家基本資訊寫入 Supabase cached_stores，減少後續重複呼叫 Google Maps Places API。
+ */
+export async function upsertCachedStoreToSupabase(store: {
+  id: string;
+  name: string;
+  category: string;
+  lat?: number;
+  lng?: number;
+}): Promise<void> {
+  if (typeof store.lat !== 'number' || typeof store.lng !== 'number') return;
+  try {
+    const supabase = createClient();
+    if (!supabase) return;
+    const gridKey = `${store.lat.toFixed(3)}:${store.lng.toFixed(3)}`;
+    await supabase.from('cached_stores').upsert(
+      {
+        id: store.id,
+        name: store.name,
+        category: store.category || '一般店家',
+        lat: store.lat,
+        lng: store.lng,
+        grid_key: gridKey,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'id' }
+    );
+  } catch {
+    // 靜默忽略，不影響主流程
+  }
+}
+

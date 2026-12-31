@@ -641,7 +641,7 @@ export const mockCards: CreditCard[] = [
     ]
   },
 
-  // ── 上海商銀 小小兵回饋卡 ────────────────────────────────────
+  // ── 上海商銀 ────────────────────────────────────────────────
   {
     id: 'c27',
     name: '上海商銀 小小兵回饋卡',
@@ -649,8 +649,226 @@ export const mockCards: CreditCard[] = [
     imageUrl: '',
     baseRate: 1.234,
     overseasBaseRate: 2.234,
+    officialUrl: 'https://www.scsb.com.tw/content/card/card03.html',
+    excludedBaseStoreIds: ['s1'],
+    rewards: [
+      { id: 'scsb_m1', storeId: 'all', storeCategory: '超商', paymentMethod: 'all', extraRate: 3.766, monthlyCap: 300, description: '指定超商/超市完成扣繳最高 5%', isLoginRequired: true, excludedStoreIds: ['s1'] },
+    ]
+  },
+  {
+    id: 'c29',
+    name: '上海商銀 Teresa卡 (極緻卡)',
+    bank: '上海商銀',
+    imageUrl: '',
+    baseRate: 0.8,
+    overseasBaseRate: 2.0,
+    officialUrl: 'https://www.scsb.com.tw/content/card/card03.html',
+    excludedBaseStoreIds: ['s1'],
+    rewards: [
+      { id: 'scsb_t1', storeId: 'all', storeCategory: '餐飲', paymentMethod: 'all', extraRate: 3.0, monthlyCap: 500, description: '指定餐廳/外送/網購最高 3.8%', isLoginRequired: false },
+      { id: 'scsb_t2', storeId: 'all', storeCategory: '網購', paymentMethod: 'all', extraRate: 3.0, monthlyCap: 500, description: '指定網購最高 3.8%', isLoginRequired: false },
+    ]
+  },
+  {
+    id: 'c30',
+    name: '上海商銀 Visa簡單卡',
+    bank: '上海商銀',
+    imageUrl: '',
+    baseRate: 1.0,
+    overseasBaseRate: 2.0,
+    officialUrl: 'https://www.scsb.com.tw/content/card/card03.html',
+    excludedBaseStoreIds: ['s1'],
+    rewards: [
+      { id: 'scsb_s1', storeId: 'overseas:JP', paymentMethod: 'all', extraRate: 2.0, monthlyCap: 0, description: '日韓實體消費 3% 無上限', isLoginRequired: false },
+      { id: 'scsb_s2', storeId: 'overseas:KR', paymentMethod: 'all', extraRate: 2.0, monthlyCap: 0, description: '日韓實體消費 3% 無上限', isLoginRequired: false },
+    ]
+  },
+
+  // ── 合作金庫 ────────────────────────────────────────────────
+  {
+    id: 'c31',
+    name: '合作金庫 卡娜赫拉的小動物悠遊聯名卡',
+    bank: '合作金庫',
+    imageUrl: '',
+    baseRate: 1.0,
+    overseasBaseRate: 1.0,
+    officialUrl: 'https://www.tcb-bank.com.tw/personal-banking/credit-card/intro/overview',
+    excludedBaseStoreIds: ['s1'],
+    rewards: [
+      { id: 'tcb_k1', storeId: 'all', paymentMethod: 'linepay', extraRate: 2.0, monthlyCap: 300, description: '指定行動支付加碼（依合庫最新公告）', isLoginRequired: false, excludedStoreIds: ['s1'] },
+    ]
+  },
+  {
+    id: 'c32',
+    name: '合作金庫 漢來美食聯名卡',
+    bank: '合作金庫',
+    imageUrl: '',
+    baseRate: 1.0,
+    overseasBaseRate: 2.0,
+    officialUrl: 'https://www.tcb-bank.com.tw/personal-banking/credit-card/intro/overview',
+    excludedBaseStoreIds: ['s1'],
+    rewards: [
+      { id: 'tcb_h1', storeId: 'all', storeCategory: '餐飲', paymentMethod: 'all', extraRate: 1.0, monthlyCap: 0, description: '漢來美食館內消費享折扣優惠', isLoginRequired: false },
+    ]
+  },
+  {
+    id: 'c33',
+    name: '合作金庫 活力御璽卡',
+    bank: '合作金庫',
+    imageUrl: '',
+    baseRate: 1.0,
+    overseasBaseRate: 1.5,
+    officialUrl: 'https://www.tcb-bank.com.tw/personal-banking/credit-card/intro/overview',
     excludedBaseStoreIds: ['s1'],
     rewards: []
+  },
+
+  // ── 土地銀行 ────────────────────────────────────────────────
+  {
+    id: 'c34',
+    name: '土地銀行 icash2.0聯名鈦金卡',
+    bank: '土地銀行',
+    imageUrl: '',
+    baseRate: 1.0,
+    overseasBaseRate: 1.0,
+    officialUrl: 'https://www.landbank.com.tw/',
+    excludedBaseStoreIds: ['s1'],
+    rewards: []
+  },
+  {
+    id: 'c35',
+    name: '土地銀行 麟洋羽球認同卡',
+    bank: '土地銀行',
+    imageUrl: '',
+    baseRate: 1.0,
+    overseasBaseRate: 1.5,
+    officialUrl: 'https://www.landbank.com.tw/',
+    excludedBaseStoreIds: ['s1'],
+    rewards: []
+  },
+
+  // ── 臺灣企銀 ────────────────────────────────────────────────
+  {
+    id: 'c36',
+    name: '臺灣企銀 永續生活卡',
+    bank: '臺灣企銀',
+    imageUrl: '',
+    baseRate: 0.5,
+    overseasBaseRate: 1.5,
+    officialUrl: 'https://www.tbb.com.tw/',
+    excludedBaseStoreIds: ['s1'],
+    rewards: [
+      { id: 'tbb_1', storeId: 'all', paymentMethod: 'all', extraRate: 2.0, monthlyCap: 500, description: '符合數位帳戶任務國內最高 2.5% / 海外 3.5%', isLoginRequired: true, excludedStoreIds: ['s1'] },
+    ]
+  },
+  {
+    id: 'c37',
+    name: '臺灣企銀 銀色之愛信用卡',
+    bank: '臺灣企銀',
+    imageUrl: '',
+    baseRate: 1.0,
+    overseasBaseRate: 1.0,
+    officialUrl: 'https://www.tbb.com.tw/',
+    excludedBaseStoreIds: ['s1'],
+    rewards: []
+  },
+
+  // ── 臺灣銀行 ────────────────────────────────────────────────
+  {
+    id: 'c38',
+    name: '臺灣銀行 綠行卡',
+    bank: '臺灣銀行',
+    imageUrl: '',
+    baseRate: 1.0,
+    overseasBaseRate: 1.5,
+    officialUrl: 'https://www.bot.com.tw/',
+    excludedBaseStoreIds: ['s1'],
+    rewards: [
+      { id: 'bot_1', storeId: 'all', paymentMethod: 'taiwanpay', extraRate: 1.0, monthlyCap: 300, description: '綠色交通/台灣Pay 加碼回饋', isLoginRequired: false, excludedStoreIds: ['s1'] },
+    ]
+  },
+  {
+    id: 'c39',
+    name: '臺灣銀行 一卡通鈦金商旅卡',
+    bank: '臺灣銀行',
+    imageUrl: '',
+    baseRate: 1.0,
+    overseasBaseRate: 2.0,
+    officialUrl: 'https://www.bot.com.tw/',
+    excludedBaseStoreIds: ['s1'],
+    rewards: []
+  },
+
+  // ── 新光銀行 ────────────────────────────────────────────────
+  {
+    id: 'c40',
+    name: '新光銀行 寰宇現金回饋卡',
+    bank: '新光銀行',
+    imageUrl: '',
+    baseRate: 1.0,
+    overseasBaseRate: 1.5,
+    officialUrl: 'https://www.skbank.com.tw/',
+    excludedBaseStoreIds: ['s1'],
+    rewards: [
+      { id: 'skb_1', storeId: 'all', paymentMethod: 'applepay', extraRate: 2.0, monthlyCap: 300, description: '指定行動支付/網購最高 3%', isLoginRequired: true, excludedStoreIds: ['s1'] },
+      { id: 'skb_2', storeId: 'all', paymentMethod: 'linepay', extraRate: 2.0, monthlyCap: 300, description: '指定行動支付最高 3%', isLoginRequired: true, excludedStoreIds: ['s1'] },
+    ]
+  },
+
+  // ── 陽信銀行 ────────────────────────────────────────────────
+  {
+    id: 'c41',
+    name: '陽信銀行 曜晶卡',
+    bank: '陽信銀行',
+    imageUrl: '',
+    baseRate: 0.6,
+    overseasBaseRate: 2.5,
+    officialUrl: 'https://www.sunnybank.com.tw/',
+    excludedBaseStoreIds: ['s1'],
+    rewards: []
+  },
+
+  // ── 台中銀行 ────────────────────────────────────────────────
+  {
+    id: 'c42',
+    name: '台中銀行 MySense悠遊御璽卡',
+    bank: '台中銀行',
+    imageUrl: '',
+    baseRate: 0.5,
+    overseasBaseRate: 1.0,
+    officialUrl: 'https://www.tcbbank.com.tw/',
+    excludedBaseStoreIds: ['s1'],
+    rewards: [
+      { id: 'tcbb_1', storeId: 'all', paymentMethod: 'linepay', extraRate: 9.5, monthlyCap: 300, description: '當期一般消費達檻享指定通路/支付最高 10%', isLoginRequired: true, excludedStoreIds: ['s1'] },
+    ]
+  },
+
+  // ── 元大銀行 ────────────────────────────────────────────────
+  {
+    id: 'c43',
+    name: '元大銀行 鑽金智富卡',
+    bank: '元大銀行',
+    imageUrl: '',
+    baseRate: 1.2,
+    overseasBaseRate: 2.2,
+    officialUrl: 'https://www.yuantabank.com.tw/',
+    excludedBaseStoreIds: ['s1'],
+    rewards: []
+  },
+
+  // ── 美國運通 ────────────────────────────────────────────────
+  {
+    id: 'c44',
+    name: '美國運通 簽帳白金卡',
+    bank: '美國運通',
+    imageUrl: '',
+    baseRate: 1.0,
+    overseasBaseRate: 1.0,
+    officialUrl: 'https://www.americanexpress.com/zh-tw/credit-cards/all-cards/',
+    excludedBaseStoreIds: ['s1'],
+    rewards: [
+      { id: 'amex_1', storeId: 'all', storeCategory: '餐飲', paymentMethod: 'physical', extraRate: 1.0, monthlyCap: 0, description: '指定五星飯店餐飲兩人同行一人免費/折扣', isLoginRequired: false },
+    ]
   },
 
   // ── 渣打 LINE Bank 聯名卡 ────────────────────────────────────

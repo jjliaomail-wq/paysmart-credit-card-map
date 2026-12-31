@@ -19,18 +19,36 @@ function isOAuthToken(key: string) {
   return key.startsWith('ya29.');
 }
 
-async function callGeminiWithOAuth(token: string, modelName: string, prompt: string): Promise<string> {
+function extractJsonFromText(text: string): string {
+  const cleaned = text.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+  const match = cleaned.match(/\{[\s\S]*\}/);
+  return match ? match[0] : cleaned;
+}
+
+async function callGeminiWithOAuth(
+  token: string,
+  modelName: string,
+  prompt: string,
+  useSearchGrounding = false
+): Promise<string> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
+  const body = useSearchGrounding
+    ? {
+        contents: [{ parts: [{ text: prompt }] }],
+        tools: [{ googleSearch: {} }],
+      }
+    : {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseMimeType: 'application/json' },
+      };
+
   const res = await fetch(url, {
     method: 'POST',
     headers: {
       'Authorization': `Bearer ${token}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: 'application/json' },
-    }),
+    body: JSON.stringify(body),
   });
 
   if (!res.ok) {
@@ -42,8 +60,21 @@ async function callGeminiWithOAuth(token: string, modelName: string, prompt: str
   return data?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
 }
 
-async function callGeminiWithApiKey(apiKey: string, modelName: string, prompt: string): Promise<string> {
+async function callGeminiWithApiKey(
+  apiKey: string,
+  modelName: string,
+  prompt: string,
+  useSearchGrounding = false
+): Promise<string> {
   const genAI = new GoogleGenerativeAI(apiKey);
+  if (useSearchGrounding) {
+    const model = genAI.getGenerativeModel({
+      model: modelName,
+      tools: [{ googleSearch: {} } as never],
+    });
+    const result = await model.generateContent(prompt);
+    return result.response.text();
+  }
   const model = genAI.getGenerativeModel({
     model: modelName,
     generationConfig: { responseMimeType: 'application/json' },
@@ -140,15 +171,22 @@ async function callGeminiWithFallback(apiKey: string, prompt: string): Promise<s
   const candidates = Array.from(new Set([...discovered, ...GEMINI_MODEL_CANDIDATES]));
   let lastError: unknown;
   for (const modelName of candidates) {
-    try {
-      return isOAuthToken(apiKey)
-        ? await callGeminiWithOAuth(apiKey, modelName, prompt)
-        : await callGeminiWithApiKey(apiKey, modelName, prompt);
-    } catch (err: unknown) {
-      lastError = err;
-      const msg = err instanceof Error ? err.message : String(err);
-      if (!isModelUnavailableError(msg)) {
-        throw err;
+    // 優先嘗試開啟 Google 搜尋聯網查詢官網；若該模型不支援 tool 再降級為純 JSON 模式
+    for (const useSearch of [true, false]) {
+      try {
+        return isOAuthToken(apiKey)
+          ? await callGeminiWithOAuth(apiKey, modelName, prompt, useSearch)
+          : await callGeminiWithApiKey(apiKey, modelName, prompt, useSearch);
+      } catch (err: unknown) {
+        lastError = err;
+        const msg = err instanceof Error ? err.message : String(err);
+        if (useSearch && (msg.includes('400') || msg.toLowerCase().includes('tool') || msg.toLowerCase().includes('search'))) {
+          continue;
+        }
+        if (!isModelUnavailableError(msg)) {
+          throw err;
+        }
+        break;
       }
     }
   }
@@ -173,9 +211,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const { query, bank, apiKey: clientApiKey, searchDate } = await request.json();
+  const { query, bank, apiKey: clientApiKey, searchDate, mode } = await request.json();
 
-  if (!query) {
+  if (!query && mode !== 'list_bank_cards') {
     return NextResponse.json({ error: 'Missing query' }, { status: 400 });
   }
 
@@ -190,17 +228,58 @@ export async function POST(request: Request) {
     );
   }
 
+  if (mode === 'list_bank_cards' && bank) {
+    const listPrompt = `
+      你是一個台灣信用卡專家。請以「${dateLabel}」為基準日期，使用 Google 搜尋查詢「${bank}」官方網站上的信用卡總覽，盡可能列出該銀行目前發行中及經典仍可續用之舊卡（最多 15 張）。
+      
+      請僅回傳一個純 JSON 物件（不要多餘解釋文字），格式如下：
+      {
+        "bank": "${bank}",
+        "officialUrl": "該銀行信用卡總覽官方網址",
+        "cards": [
+          {
+            "name": "完整卡片名稱",
+            "baseRate": 1.0,
+            "overseasBaseRate": 1.5,
+            "highlight": "一句話回饋重點"
+          }
+        ]
+      }
+    `;
+
+    try {
+      const responseText = await callGeminiWithFallback(apiKey, listPrompt);
+      const listData = JSON.parse(extractJsonFromText(responseText));
+      return NextResponse.json(listData);
+    } catch (error: unknown) {
+      const errText = error instanceof Error ? error.message : String(error);
+      const isQuota =
+        errText.includes('429') ||
+        errText.includes('RESOURCE_EXHAUSTED') ||
+        errText.toLowerCase().includes('quota');
+      if (isQuota) {
+        return NextResponse.json(
+          { error: '⚠️ Gemini API 金鑰已達調用上限！請前往「我的」更新金鑰。', isQuotaExceeded: true },
+          { status: 429 }
+        );
+      }
+      return NextResponse.json({ error: formatFriendlyGeminiError(errText) }, { status: 500 });
+    }
+  }
+
   const prompt = `
-    你是一個台灣信用卡專家。請以「${dateLabel}」為基準日期，根據使用者提供的銀行名稱與卡片關鍵字，提取該信用卡截至目前最新的回饋資訊。
+    你是一個台灣信用卡專家。請以「${dateLabel}」為基準日期，優先使用 Google 搜尋查詢該發卡銀行官方網站（官網）最新公告，提取使用者指定的信用卡回饋資訊。
+    注意：若使用者查詢的是舊卡、經典卡或已停發但仍可續用的信用卡，也請務必如實查詢該舊卡的最新續用／現行回饋規則，不要自動替換成其他新卡。
     
     查詢日期：${dateLabel}
     卡片銀行：${bank}
     關鍵字：${query}
     
-    請回傳以下 JSON 格式：
+    請僅回傳一個純 JSON 物件（不要多餘解釋文字），格式如下：
     {
       "name": "完整的卡片名稱",
       "bank": "銀行名稱",
+      "officialUrl": "該發卡銀行官網介紹頁完整網址（若無則留空字串）",
       "imageUrl": "https://images.unsplash.com/photo-1563013544-824eae8a5946?w=400&q=80",
       "baseRate": 1.0,
       "overseasBaseRate": 1.0,
@@ -220,7 +299,7 @@ export async function POST(request: Request) {
   try {
     const responseText = await callGeminiWithFallback(apiKey, prompt);
 
-    const cardData = JSON.parse(responseText);
+    const cardData = JSON.parse(extractJsonFromText(responseText));
     return NextResponse.json(cardData);
   } catch (error: unknown) {
     console.error('Gemini API Error:', error);
