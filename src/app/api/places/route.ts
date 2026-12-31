@@ -29,13 +29,102 @@ interface ServerGridCacheEntry {
 const SERVER_GRID_CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 小時
 const serverGridCache = new Map<string, ServerGridCacheEntry>();
 
+const NON_COMMERCIAL_TYPES = new Set([
+  'park',
+  'playground',
+  'athletic_field',
+  'sports_complex',
+  'stadium',
+  'school',
+  'primary_school',
+  'secondary_school',
+  'university',
+  'preschool',
+  'library',
+  'museum',
+  'place_of_worship',
+  'church',
+  'hindu_temple',
+  'mosque',
+  'synagogue',
+  'cemetery',
+  'bus_station',
+  'bus_stop',
+  'subway_station',
+  'train_station',
+  'transit_station',
+  'local_government_office',
+  'city_hall',
+  'courthouse',
+  'police',
+  'fire_station',
+  'post_office',
+  'natural_feature',
+  'campground',
+]);
+
+const NON_COMMERCIAL_NAME_REGEX =
+  /(籃球場|排球場|網球場|羽球場|棒球場|足球場|運動場|操場|公園|涼亭|公廁|廁所|宿舍|警衛室|大門|停車場出入口|變電站|機房|土地公|廟|教會|教堂|宮廟)/i;
+
+function isConsumablePlace(name: string, types: string[] = [], primaryType = ''): boolean {
+  if (NON_COMMERCIAL_NAME_REGEX.test(name)) return false;
+  if (primaryType && NON_COMMERCIAL_TYPES.has(primaryType)) return false;
+  const hasCommercialType = types.some((t) =>
+    [
+      'supermarket',
+      'grocery_or_supermarket',
+      'grocery_store',
+      'convenience_store',
+      'bakery',
+      'cafe',
+      'coffee_shop',
+      'restaurant',
+      'food',
+      'fast_food_restaurant',
+      'meal_takeaway',
+      'pharmacy',
+      'drugstore',
+      'hospital',
+      'dentist',
+      'doctor',
+      'beauty_salon',
+      'hair_care',
+      'gas_station',
+      'parking',
+      'bank',
+      'lodging',
+      'hotel',
+      'department_store',
+      'shopping_mall',
+      'clothing_store',
+      'shoe_store',
+      'electronics_store',
+      'book_store',
+      'home_goods_store',
+      'furniture_store',
+      'pet_store',
+      'veterinary_care',
+      'gym',
+      'fitness_center',
+      'movie_theater',
+      'store',
+    ].includes(t)
+  );
+  if (!hasCommercialType && types.some((t) => NON_COMMERCIAL_TYPES.has(t))) {
+    return false;
+  }
+  return true;
+}
+
 function getServerGridKey(lat: number, lng: number): string {
   return `${lat.toFixed(3)}:${lng.toFixed(3)}`;
 }
 
 function getSupabaseRestConfig(): { url: string; key: string } | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const key =
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key || url.includes('your-project-id')) return null;
   try {
     const parsed = new URL(url);
@@ -77,15 +166,17 @@ async function queryDbStores(lat: number, lng: number, radiusMeters: number): Pr
       lng: number;
       updated_at: string;
     }>;
-    return rows.map((r) => ({
-      id: r.id,
-      name: r.name,
-      category: r.category,
-      lat: r.lat,
-      lng: r.lng,
-      address: '',
-      updatedAt: new Date(r.updated_at).getTime() || Date.now(),
-    }));
+    return rows
+      .filter((r) => isConsumablePlace(r.name))
+      .map((r) => ({
+        id: r.id,
+        name: r.name,
+        category: r.category,
+        lat: r.lat,
+        lng: r.lng,
+        address: '',
+        updatedAt: new Date(r.updated_at).getTime() || Date.now(),
+      }));
   } catch {
     return [];
   }
@@ -163,7 +254,9 @@ export async function GET(request: Request) {
   if (!forceRefresh) {
     const cached = serverGridCache.get(serverGridKey);
     if (cached && Date.now() - cached.timestamp <= SERVER_GRID_CACHE_TTL_MS && radiusNum <= cached.maxRadius) {
-      const stores = cached.rawStores.map((s) => getLocalizedStore(s, lang));
+      const stores = cached.rawStores
+        .filter((s) => isConsumablePlace(s.name))
+        .map((s) => getLocalizedStore(s, lang));
       return NextResponse.json({ stores, cached: true });
     }
 
@@ -198,7 +291,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    // 開放搜尋所有周邊一般店家與場所（僅排除純行政區/道路地標），並依距離由近到遠排序
+    // 開放搜尋周邊可消費店家（排除純行政區、公園、球場、學校、車站、宗教場所等非消費地標）
     const requestBody = {
       excludedTypes: [
         "locality",
@@ -206,6 +299,17 @@ export async function GET(request: Request) {
         "country",
         "administrative_area_level_1",
         "administrative_area_level_2",
+        "park",
+        "playground",
+        "athletic_field",
+        "sports_complex",
+        "stadium",
+        "school",
+        "university",
+        "place_of_worship",
+        "cemetery",
+        "bus_station",
+        "transit_station",
       ],
       maxResultCount: 20,
       rankPreference: "DISTANCE",
@@ -292,8 +396,16 @@ export async function GET(request: Request) {
       return NextResponse.json({ stores: [] });
     }
 
-    // Map Google Place results to our Store format
-    const rawStores = data.places.map((place: GooglePlace, index: number) => {
+    // Filter out non-consumable landmarks and map Google Place results to our Store format
+    const consumablePlaces = data.places.filter((place: GooglePlace) =>
+      isConsumablePlace(
+        place.displayName?.text || '',
+        place.types || [],
+        place.primaryType || ''
+      )
+    );
+
+    const rawStores = consumablePlaces.map((place: GooglePlace, index: number) => {
       // Try to determine category based on types
       let category = '一般店家';
       const types = place.types || [];

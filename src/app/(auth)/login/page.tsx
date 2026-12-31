@@ -26,7 +26,13 @@ export function AuthScreen({ initialMode = 'login' }: AuthScreenProps) {
   const supabaseReady = isSupabaseConfigured();
   const authUser = useCardStore((s) => s.authUser);
 
-  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(initialMode);
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot' | 'reset'>(() => {
+    if (typeof window !== 'undefined') {
+      const urlMode = new URLSearchParams(window.location.search).get('mode');
+      if (urlMode === 'reset' || urlMode === 'forgot') return urlMode;
+    }
+    return initialMode;
+  });
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -35,14 +41,6 @@ export function AuthScreen({ initialMode = 'login' }: AuthScreenProps) {
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const urlMode = params.get('mode');
-    if (urlMode === 'reset') {
-      setMode('reset');
-    } else if (urlMode === 'forgot') {
-      setMode('forgot');
-    }
-
     const supabase = createClient();
     if (!supabase) return;
 

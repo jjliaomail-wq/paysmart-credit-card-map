@@ -705,12 +705,102 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
 
         </div>
 
-        {/* ── 選中店家面板 ── */}
-        <div className="flex-1 pb-24 md:pb-12 lg:col-span-5">
+        {/* ── 選中店家與搜尋結果面板 ── */}
+        <div className="flex-1 pb-24 md:pb-12 lg:col-span-5 space-y-4">
+          {/* 搜尋到的店家列表（電腦版右側直接列出，點擊即切換並連動地圖） */}
+          <div className="bg-card border border-border rounded-2xl p-3.5 shadow-xs">
+            <div className="flex items-center justify-between mb-2.5">
+              <div className="flex items-center gap-1.5">
+                <MapPin className="w-4 h-4 text-primary" />
+                <h2 className="text-sm font-bold text-foreground">附近搜尋到的店家</h2>
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+                  {displayedStores.length}
+                </span>
+              </div>
+              {activeCategory && (
+                <button
+                  type="button"
+                  onClick={() => setActiveCategory(null)}
+                  className="text-[11px] text-muted-foreground hover:text-foreground underline"
+                >
+                  顯示全部
+                </button>
+              )}
+            </div>
+
+            {displayedStores.length === 0 ? (
+              <p className="text-xs text-muted-foreground py-3 text-center">
+                目前範圍內沒有符合條件的店家，可放大搜尋範圍或拖曳地圖後點擊「重新搜尋此區域」。
+              </p>
+            ) : (
+              <div className="space-y-1.5 max-h-56 lg:max-h-72 overflow-y-auto pr-1">
+                {displayedStores.map((store) => {
+                  const isSelected = selectedStore?.id === store.id;
+                  const isExplored = exploredIdSet.has(store.id);
+                  const refLat = userLocation?.lat ?? currentLocation?.lat ?? defaultCenter.lat;
+                  const refLng = userLocation?.lng ?? currentLocation?.lng ?? defaultCenter.lng;
+                  const distMeters = Math.round(getDistance(refLat, refLng, store.lat, store.lng) * 1000);
+                  const storeBest = getBestCardsForStore(
+                    store.id,
+                    ownedCardIds,
+                    ownedPaymentMethods,
+                    allCards,
+                    store.category,
+                    { strategy: strategyMode, spendAmount, currentDate: new Date() }
+                  );
+                  const topRate = storeBest[0]?.rewardInfo.totalRate;
+
+                  return (
+                    <button
+                      key={store.id}
+                      type="button"
+                      onClick={() => {
+                        handleStoreClick(store);
+                        map?.panTo({ lat: store.lat, lng: store.lng });
+                      }}
+                      className={`w-full flex items-center justify-between gap-2.5 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                        isSelected
+                          ? "border-primary bg-primary/10 ring-1 ring-primary/40"
+                          : "border-border/70 bg-background hover:bg-muted/60"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full flex-shrink-0"
+                          style={{ background: getCategoryColor(store.category) }}
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-xs text-foreground truncate">{store.name}</span>
+                            {isExplored && (
+                              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex-shrink-0">
+                                ✓
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-muted-foreground">
+                            {store.category} ・ {distMeters < 1000 ? `${distMeters}m` : `${(distMeters / 1000).toFixed(1)}km`}
+                          </div>
+                        </div>
+                      </div>
+                      {topRate !== undefined ? (
+                        <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex-shrink-0">
+                          {topRate.toFixed(1)}%
+                        </span>
+                      ) : (
+                        <span className="text-[10px] text-muted-foreground flex-shrink-0">查看</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           {!selectedStore ? (
-            <div className="flex flex-col items-center justify-center py-10 text-muted-foreground border border-dashed rounded-2xl">
-              <MapPin className="w-8 h-8 mb-2 opacity-50" />
-              <p>點擊地圖上的圓點，查看推薦信用卡</p>
+            <div className="flex flex-col items-center justify-center py-8 text-muted-foreground border border-dashed rounded-2xl">
+              <MapPin className="w-7 h-7 mb-2 opacity-50" />
+              <p className="text-sm">點擊上方店家或地圖圓點，查看推薦信用卡</p>
             </div>
           ) : (() => {
             const selectedStaleness = getStoreStalenessInfo(selectedStore.updatedAt);
