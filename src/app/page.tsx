@@ -19,7 +19,7 @@ import {
   isHighCashOnlyRatio,
   isPaymentOptionUnusable,
 } from "@/components/features/PaymentFeedbackWidget";
-import { StoreCashAlert, makePaymentFeedbackKey } from "@/lib/supabase/sync";
+import { StoreCashAlert, makePaymentFeedbackKey, pickEffectiveStoreSubmission } from "@/lib/supabase/sync";
 import { getPaymentAppLink, launchPaymentApp } from "@/lib/paymentAppLinks";
 import { StorePaymentEditModal } from "@/components/features/StorePaymentEditModal";
 
@@ -541,6 +541,7 @@ export default function Home() {
     searchRadius,
     searchResultLimit,
     manualFloor,
+    authUser,
     storeSubmissions,
     fetchStoreSubmissions,
   } = useCardStore();
@@ -606,7 +607,7 @@ export default function Home() {
     }
 
     const recs = sliced.map(d => {
-      const verifiedSub = (storeSubmissions[d.store.id] || []).find(s => s.status === 'verified');
+      const verifiedSub = pickEffectiveStoreSubmission(storeSubmissions[d.store.id], authUser?.id);
       const bestCards = getBestCardsForStore(
         d.store.id,
         ownedCardIds,
@@ -629,7 +630,7 @@ export default function Home() {
     });
 
     return { recommendations: recs, extraCategories: extras };
-  }, [nearbyStores, ownedCardIds, ownedPaymentMethods, customCards, cloudCards, strategyMode, spendAmount, currentLocation, searchResultLimit, searchRadius, searchQuery, selectedCategories, storeSubmissions]);
+  }, [nearbyStores, ownedCardIds, ownedPaymentMethods, customCards, cloudCards, strategyMode, spendAmount, currentLocation, searchResultLimit, searchRadius, searchQuery, selectedCategories, storeSubmissions, authUser?.id]);
 
   const toggleCategory = (cat: string) => {
     setSelectedCategories(prev =>

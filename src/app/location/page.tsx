@@ -20,7 +20,7 @@ import {
   isHighCashOnlyRatio,
   isPaymentOptionUnusable,
 } from "@/components/features/PaymentFeedbackWidget";
-import { makePaymentFeedbackKey, upsertCachedStoreToSupabase } from "@/lib/supabase/sync";
+import { makePaymentFeedbackKey, pickEffectiveStoreSubmission, upsertCachedStoreToSupabase } from "@/lib/supabase/sync";
 import { getPaymentAppLink, launchPaymentApp } from "@/lib/paymentAppLinks";
 
 const QUICK_CATEGORIES = [
@@ -86,7 +86,7 @@ function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
 const containerStyle = { width: "100%", height: "50vh", borderRadius: "16px" };
 const defaultCenter = { lat: 25.0422, lng: 121.5332 };
 
-const emptySubscribe = () => () => {};
+const emptySubscribe = () => () => { };
 
 export default function LocationPage() {
   const hasHydrated = useSyncExternalStore(
@@ -162,6 +162,7 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
     searchResultLimit,
     manualFloor,
     setManualFloor,
+    authUser,
     storeSubmissions,
     fetchStoreSubmissions,
   } = useCardStore();
@@ -231,8 +232,8 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
 
   const verifiedSubmission = useMemo(() => {
     if (!selectedStore) return undefined;
-    return (storeSubmissions[selectedStore.id] || []).find((s) => s.status === "verified");
-  }, [selectedStore, storeSubmissions]);
+    return pickEffectiveStoreSubmission(storeSubmissions[selectedStore.id], authUser?.id);
+  }, [selectedStore, storeSubmissions, authUser?.id]);
 
   const bestCards = useMemo<EvaluatedReward[]>(() => {
     if (!selectedStore) return [];
@@ -253,7 +254,7 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
   }, [selectedStore, ownedCardIds, ownedPaymentMethods, allCards, strategyMode, spendAmount, verifiedSubmission]);
 
   const promotedCard = useMemo<PromotedCardRecommendation | null>(() => {
-    if (!selectedStore) return null;
+    if (!selectedStore || verifiedSubmission?.cashOnly) return null;
     return getPromotedCardRecommendation(
       selectedStore.id,
       ownedCardIds,
@@ -262,7 +263,7 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
       selectedStore.category,
       { strategy: strategyMode, spendAmount, currentDate: new Date(), promotedCards }
     );
-  }, [selectedStore, ownedCardIds, allCards, bestCards, strategyMode, spendAmount, promotedCards]);
+  }, [selectedStore, verifiedSubmission, ownedCardIds, allCards, bestCards, strategyMode, spendAmount, promotedCards]);
 
   const handleStoreClick = (store: Store) => {
     setSelectedStore(store);
@@ -439,269 +440,275 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
 
       <div className="px-4 relative flex-1 flex flex-col lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
         <div className="lg:col-span-7 flex flex-col">
-        {/* ── 地圖 ── */}
-        <div className="relative mb-4 shadow-sm border rounded-2xl overflow-hidden bg-muted">
-          {!isLoaded ? (
-            <div className="w-full h-[50vh] flex items-center justify-center">
-              <span className="text-muted-foreground">載入地圖中...</span>
-            </div>
-          ) : (
-            <>
-              <GoogleMap
-                mapContainerStyle={containerStyle}
-                center={initialCenter}
-                zoom={16}
-                onLoad={onLoad}
-                onUnmount={onUnmount}
-                onDragEnd={handleMapDragEnd}
-                onClick={handleMapClick}
-                options={{ disableDefaultUI: true, zoomControl: true }}
-              >
-                {/* 使用者位置 */}
-                {userLocation && (
-                  <Marker
-                    position={userLocation}
-                    icon={{ url: "http://maps.google.com/mapfiles/ms/icons/blue-dot.png" }}
-                    zIndex={200}
-                  />
-                )}
-
-                {/* 店家 Marker */}
-                {displayedStores.map((store) => {
-                  const isExplored = exploredIdSet.has(store.id);
-                  const storeBestCards = getBestCardsForStore(
-                    store.id,
-                    ownedCardIds,
-                    ownedPaymentMethods,
-                    allCards,
-                    store.category,
-                    { strategy: strategyMode, spendAmount, currentDate: new Date() }
-                  );
-                  const hasBestCard = storeBestCards.length > 0;
-                  const catColor = getCategoryColor(store.category);
-
-                  // 圖示優先順序：已探索且有最佳卡 → 綠圈✓ | 已探索無卡 → 灰圈✓ | 未探索有卡 → 彩色圓 | 未探索 → 紅圓
-                  let iconUrl: string;
-                  if (isExplored) {
-                    iconUrl = makeCircleMarker(hasBestCard ? catColor : "#6b7280", true);
-                  } else if (hasBestCard) {
-                    iconUrl = makeCircleMarker(catColor, false);
-                  } else {
-                    iconUrl = makeCircleMarker("#ef4444", false);
-                  }
-
-                  return (
-                    <Marker
-                      key={store.id}
-                      position={{ lat: store.lat, lng: store.lng }}
-                      onClick={() => handleStoreClick(store)}
-                      icon={{
-                        url: iconUrl,
-                        scaledSize: window.google?.maps ? new window.google.maps.Size(28, 28) : undefined,
-                        anchor: window.google?.maps ? new window.google.maps.Point(14, 14) : undefined,
-                      }}
-                      zIndex={selectedStore?.id === store.id ? 100 : isExplored ? 10 : 1}
-                    />
-                  );
-                })}
-
-                {/* Info Window */}
-                {selectedStore && (
-                  <InfoWindow
-                    position={{ lat: selectedStore.lat, lng: selectedStore.lng }}
-                    onCloseClick={() => setSelectedStore(null)}
-                  >
-                    <div className="p-1 text-black">
-                      <div className="flex items-center gap-1.5 mb-0.5">
-                        {exploredIdSet.has(selectedStore.id) && (
-                          <span
-                            className="inline-block w-2.5 h-2.5 rounded-full flex-shrink-0"
-                            style={{ background: getCategoryColor(selectedStore.category) }}
-                          />
-                        )}
-                        <h3 className="font-bold text-sm">{selectedStore.name}</h3>
-                      </div>
-                      <p className="text-xs text-gray-500">{selectedStore.category}</p>
-                    </div>
-                  </InfoWindow>
-                )}
-              </GoogleMap>
-
-              {/* 手動重新搜尋此區域按鈕 */}
-              <button
-                onClick={handleManualRefreshArea}
-                disabled={isRefreshingArea}
-                className="absolute bottom-4 left-4 bg-background/95 backdrop-blur border shadow-md px-3 py-2 rounded-full text-xs font-bold text-foreground hover:bg-muted transition-colors flex items-center gap-1.5 disabled:opacity-60"
-                aria-label="手動重新搜尋此區域"
-              >
-                <RefreshCw className={`w-3.5 h-3.5 text-primary ${isRefreshingArea ? "animate-spin" : ""}`} />
-                {isRefreshingArea ? "搜尋中..." : "重新搜尋此區域"}
-              </button>
-
-              {/* 定位按鈕 */}
-              <button
-                onClick={locateUser}
-                className="absolute bottom-4 right-4 bg-background border shadow-md p-3 rounded-full text-foreground hover:bg-muted transition-colors"
-                aria-label="定位"
-              >
-                <Navigation className="w-5 h-5 text-primary" />
-              </button>
-            </>
-          )}
-        </div>
-
-        {/* ── 探索紀錄圓點列 ── */}
-        {exploredStores.length > 0 && (
-          <div className="mb-4">
-            <div className="flex items-center justify-between mb-2">
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">👣 探索紀錄</span>
-                <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded-full font-bold">
-                  {exploredStores.length}
-                </span>
+          {/* ── 地圖 ── */}
+          <div className="relative mb-4 shadow-sm border rounded-2xl overflow-hidden bg-muted">
+            {!isLoaded ? (
+              <div className="w-full h-[50vh] flex items-center justify-center">
+                <span className="text-muted-foreground">載入地圖中...</span>
               </div>
-              <button
-                onClick={clearExploredStores}
-                className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-destructive transition-colors"
-              >
-                <Trash2 className="w-3 h-3" />
-                清除
-              </button>
-            </div>
-
-            <div className="flex gap-2.5 overflow-x-auto pb-1 scrollbar-hide">
-              {exploredStores.map((s) => (
-                <button
-                  key={`${s.id}-${s.exploredAt}`}
-                  onClick={() => {
-                    const store = fetchedStores.find((fs) => fs.id === s.id);
-                    if (store) handleStoreClick(store);
-                  }}
-                  className="flex-shrink-0 flex flex-col items-center gap-1 group"
-                  title={s.name}
+            ) : (
+              <>
+                <GoogleMap
+                  mapContainerStyle={containerStyle}
+                  center={initialCenter}
+                  zoom={16}
+                  onLoad={onLoad}
+                  onUnmount={onUnmount}
+                  onDragEnd={handleMapDragEnd}
+                  onClick={handleMapClick}
+                  options={{ disableDefaultUI: true, zoomControl: true }}
                 >
-                  {/* 彩色圓點 */}
-                  <div
-                    className="w-8 h-8 rounded-full flex items-center justify-center shadow-sm ring-2 ring-white dark:ring-background transition-transform group-hover:scale-110"
-                    style={{ background: getCategoryColor(s.category) }}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                      <path d="M2.5 7l3 3 6-6" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                  </div>
-                  {/* 店名（截短） */}
-                  <span className="text-[10px] text-muted-foreground max-w-[52px] truncate text-center leading-tight">
-                    {s.name.length > 6 ? s.name.slice(0, 6) + "…" : s.name}
-                  </span>
+                  {/* 使用者位置 */}
+                  {userLocation && (
+                    <Marker
+                      position={userLocation}
+                      icon={{ url: "http://maps.google.com/mapfiles/ms/icons/blue-dot.png" }}
+                      zIndex={200}
+                    />
+                  )}
+
+                  {/* 店家 Marker */}
+                  {displayedStores.map((store) => {
+                    const isExplored = exploredIdSet.has(store.id);
+                    const verifiedSub = pickEffectiveStoreSubmission(storeSubmissions[store.id], authUser?.id);
+                    const storeBestCards = getBestCardsForStore(
+                      store.id,
+                      ownedCardIds,
+                      ownedPaymentMethods,
+                      allCards,
+                      store.category,
+                      {
+                        strategy: strategyMode,
+                        spendAmount,
+                        currentDate: new Date(),
+                        verifiedSupportedMethods: verifiedSub?.supportedMethods,
+                        cashOnly: verifiedSub?.cashOnly,
+                      }
+                    );
+                    const hasBestCard = storeBestCards.length > 0;
+                    const catColor = getCategoryColor(store.category);
+
+                    // 圖示優先順序：已探索且有最佳卡 → 綠圈✓ | 已探索無卡 → 灰圈✓ | 未探索有卡 → 彩色圓 | 未探索 → 紅圓
+                    let iconUrl: string;
+                    if (isExplored) {
+                      iconUrl = makeCircleMarker(hasBestCard ? catColor : "#6b7280", true);
+                    } else if (hasBestCard) {
+                      iconUrl = makeCircleMarker(catColor, false);
+                    } else {
+                      iconUrl = makeCircleMarker("#ef4444", false);
+                    }
+
+                    return (
+                      <Marker
+                        key={store.id}
+                        position={{ lat: store.lat, lng: store.lng }}
+                        onClick={() => handleStoreClick(store)}
+                        icon={{
+                          url: iconUrl,
+                          scaledSize: window.google?.maps ? new window.google.maps.Size(28, 28) : undefined,
+                          anchor: window.google?.maps ? new window.google.maps.Point(14, 14) : undefined,
+                        }}
+                        zIndex={selectedStore?.id === store.id ? 100 : isExplored ? 10 : 1}
+                      />
+                    );
+                  })}
+
+                  {/* Info Window */}
+                  {selectedStore && (
+                    <InfoWindow
+                      position={{ lat: selectedStore.lat, lng: selectedStore.lng }}
+                      onCloseClick={() => setSelectedStore(null)}
+                    >
+                      <div className="p-1 text-black">
+                        <div className="flex items-center gap-1.5 mb-0.5">
+                          {exploredIdSet.has(selectedStore.id) && (
+                            <span
+                              className="inline-block w-2.5 h-2.5 rounded-full flex-shrink-0"
+                              style={{ background: getCategoryColor(selectedStore.category) }}
+                            />
+                          )}
+                          <h3 className="font-bold text-sm">{selectedStore.name}</h3>
+                        </div>
+                        <p className="text-xs text-gray-500">{selectedStore.category}</p>
+                      </div>
+                    </InfoWindow>
+                  )}
+                </GoogleMap>
+
+                {/* 手動重新搜尋此區域按鈕 */}
+                <button
+                  onClick={handleManualRefreshArea}
+                  disabled={isRefreshingArea}
+                  className="absolute bottom-4 left-4 bg-background/95 backdrop-blur border shadow-md px-3 py-2 rounded-full text-xs font-bold text-foreground hover:bg-muted transition-colors flex items-center gap-1.5 disabled:opacity-60"
+                  aria-label="手動重新搜尋此區域"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 text-primary ${isRefreshingArea ? "animate-spin" : ""}`} />
+                  {isRefreshingArea ? "搜尋中..." : "重新搜尋此區域"}
                 </button>
-              ))}
-            </div>
+
+                {/* 定位按鈕 */}
+                <button
+                  onClick={locateUser}
+                  className="absolute bottom-4 right-4 bg-background border shadow-md p-3 rounded-full text-foreground hover:bg-muted transition-colors"
+                  aria-label="定位"
+                >
+                  <Navigation className="w-5 h-5 text-primary" />
+                </button>
+              </>
+            )}
           </div>
-        )}
 
-        {/* ── 搜尋範圍 (半徑) 調整 ── */}
-        <div className="mb-2.5 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
-          <span className="text-xs font-bold text-muted-foreground flex-shrink-0 mr-1">
-            📏 範圍：
-          </span>
-          {[
-            { value: 200, label: "200m" },
-            { value: 500, label: "500m" },
-            { value: 1000, label: "1km" },
-            { value: 2000, label: "2km" },
-          ].map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() => handleRadiusChange(opt.value)}
-              className={`flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-bold border transition-all ${
-                (searchRadius || 500) === opt.value
-                  ? "bg-primary text-primary-foreground border-primary shadow-2xs"
-                  : "bg-card border-border text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
+          {/* ── 探索紀錄圓點列 ── */}
+          {exploredStores.length > 0 && (
+            <div className="mb-4">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">👣 探索紀錄</span>
+                  <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded-full font-bold">
+                    {exploredStores.length}
+                  </span>
+                </div>
+                <button
+                  onClick={clearExploredStores}
+                  className="flex items-center gap-1 text-[11px] text-muted-foreground hover:text-destructive transition-colors"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  清除
+                </button>
+              </div>
 
-        {/* ── 定位高度 (樓層) 調整 ── */}
-        <div className="mb-3 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
-          <span className="text-xs font-bold text-muted-foreground flex-shrink-0 mr-1">
-            🏢 高度：
-          </span>
-          <button
-            type="button"
-            onClick={() => setManualFloor(null)}
-            className={`flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-bold border transition-all ${manualFloor === null
-              ? "bg-primary text-primary-foreground border-primary"
-              : "bg-card border-border text-muted-foreground hover:text-foreground"
-              }`}
-          >
-            自動
-          </button>
-          {[-2, -1, 1, 2, 3, 5].map((f) => (
+              <div className="flex gap-2.5 overflow-x-auto pb-1 scrollbar-hide">
+                {exploredStores.map((s) => (
+                  <button
+                    key={`${s.id}-${s.exploredAt}`}
+                    onClick={() => {
+                      const store = fetchedStores.find((fs) => fs.id === s.id);
+                      if (store) handleStoreClick(store);
+                    }}
+                    className="flex-shrink-0 flex flex-col items-center gap-1 group"
+                    title={s.name}
+                  >
+                    {/* 彩色圓點 */}
+                    <div
+                      className="w-8 h-8 rounded-full flex items-center justify-center shadow-sm ring-2 ring-white dark:ring-background transition-transform group-hover:scale-110"
+                      style={{ background: getCategoryColor(s.category) }}
+                    >
+                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                        <path d="M2.5 7l3 3 6-6" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </div>
+                    {/* 店名（截短） */}
+                    <span className="text-[10px] text-muted-foreground max-w-[52px] truncate text-center leading-tight">
+                      {s.name.length > 6 ? s.name.slice(0, 6) + "…" : s.name}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ── 搜尋範圍 (半徑) 調整 ── */}
+          <div className="mb-2.5 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
+            <span className="text-xs font-bold text-muted-foreground flex-shrink-0 mr-1">
+              📏 範圍：
+            </span>
+            {[
+              { value: 200, label: "200m" },
+              { value: 500, label: "500m" },
+              { value: 1000, label: "1km" },
+              { value: 2000, label: "2km" },
+            ].map((opt) => (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => handleRadiusChange(opt.value)}
+                className={`flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-bold border transition-all ${(searchRadius || 500) === opt.value
+                    ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+                    : "bg-card border-border text-muted-foreground hover:text-foreground"
+                  }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {/* ── 定位高度 (樓層) 調整 ── */}
+          <div className="mb-3 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
+            <span className="text-xs font-bold text-muted-foreground flex-shrink-0 mr-1">
+              🏢 高度：
+            </span>
             <button
-              key={f}
               type="button"
-              onClick={() => setManualFloor(f)}
-              className={`flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-bold border transition-all ${manualFloor === f
+              onClick={() => setManualFloor(null)}
+              className={`flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-bold border transition-all ${manualFloor === null
                 ? "bg-primary text-primary-foreground border-primary"
                 : "bg-card border-border text-muted-foreground hover:text-foreground"
                 }`}
             >
-              {f < 0 ? `B${Math.abs(f)}` : `${f}F`}
+              自動
             </button>
-          ))}
-          <button
-            type="button"
-            onClick={() => {
-              const next = (manualFloor ?? 1) - 1;
-              setManualFloor(next === 0 ? -1 : next);
-            }}
-            className="flex-shrink-0 w-7 h-7 rounded-full border border-border bg-card text-xs font-bold hover:bg-muted"
-            title="降低樓層"
-          >
-            -
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              const next = (manualFloor ?? 1) + 1;
-              setManualFloor(next === 0 ? 1 : next);
-            }}
-            className="flex-shrink-0 w-7 h-7 rounded-full border border-border bg-card text-xs font-bold hover:bg-muted"
-            title="提高樓層"
-          >
-            +
-          </button>
-          {manualFloor !== null && (
-            <span className="flex-shrink-0 text-[11px] font-bold text-primary ml-1">
-              目前 {manualFloor < 0 ? `B${Math.abs(manualFloor)}` : `${manualFloor}F`}
-            </span>
-          )}
-        </div>
-
-        {/* ── 類別快選 ── */}
-        <div className="mb-4">
-          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
-            {QUICK_CATEGORIES.map((cat) => {
-              const isActive = activeCategory === cat.keyword;
-              return (
-                <button
-                  key={cat.keyword}
-                  onClick={() => handleCategoryClick(cat)}
-                  className={`flex-shrink-0 px-3.5 py-2 rounded-full text-sm font-medium border transition-all ${isActive
-                    ? "bg-primary text-primary-foreground border-primary shadow-sm scale-95"
-                    : "bg-card border-border text-foreground hover:bg-muted hover:border-primary/40"
-                    }`}
-                >
-                  {cat.label}
-                </button>
-              );
-            })}
+            {[-2, -1, 1, 2, 3, 5].map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setManualFloor(f)}
+                className={`flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-bold border transition-all ${manualFloor === f
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-card border-border text-muted-foreground hover:text-foreground"
+                  }`}
+              >
+                {f < 0 ? `B${Math.abs(f)}` : `${f}F`}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => {
+                const next = (manualFloor ?? 1) - 1;
+                setManualFloor(next === 0 ? -1 : next);
+              }}
+              className="flex-shrink-0 w-7 h-7 rounded-full border border-border bg-card text-xs font-bold hover:bg-muted"
+              title="降低樓層"
+            >
+              -
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const next = (manualFloor ?? 1) + 1;
+                setManualFloor(next === 0 ? 1 : next);
+              }}
+              className="flex-shrink-0 w-7 h-7 rounded-full border border-border bg-card text-xs font-bold hover:bg-muted"
+              title="提高樓層"
+            >
+              +
+            </button>
+            {manualFloor !== null && (
+              <span className="flex-shrink-0 text-[11px] font-bold text-primary ml-1">
+                目前 {manualFloor < 0 ? `B${Math.abs(manualFloor)}` : `${manualFloor}F`}
+              </span>
+            )}
           </div>
-        </div>
+
+          {/* ── 類別快選 ── */}
+          <div className="mb-4">
+            <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+              {QUICK_CATEGORIES.map((cat) => {
+                const isActive = activeCategory === cat.keyword;
+                return (
+                  <button
+                    key={cat.keyword}
+                    onClick={() => handleCategoryClick(cat)}
+                    className={`flex-shrink-0 px-3.5 py-2 rounded-full text-sm font-medium border transition-all ${isActive
+                      ? "bg-primary text-primary-foreground border-primary shadow-sm scale-95"
+                      : "bg-card border-border text-foreground hover:bg-muted hover:border-primary/40"
+                      }`}
+                  >
+                    {cat.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
         </div>
 
@@ -740,15 +747,23 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
                   const refLat = userLocation?.lat ?? currentLocation?.lat ?? defaultCenter.lat;
                   const refLng = userLocation?.lng ?? currentLocation?.lng ?? defaultCenter.lng;
                   const distMeters = Math.round(getDistance(refLat, refLng, store.lat, store.lng) * 1000);
+                  const verifiedSub = pickEffectiveStoreSubmission(storeSubmissions[store.id], authUser?.id);
+                  const isCashOnly = Boolean(verifiedSub?.cashOnly);
                   const storeBest = getBestCardsForStore(
                     store.id,
                     ownedCardIds,
                     ownedPaymentMethods,
                     allCards,
                     store.category,
-                    { strategy: strategyMode, spendAmount, currentDate: new Date() }
+                    {
+                      strategy: strategyMode,
+                      spendAmount,
+                      currentDate: new Date(),
+                      verifiedSupportedMethods: verifiedSub?.supportedMethods,
+                      cashOnly: verifiedSub?.cashOnly,
+                    }
                   );
-                  const topRate = storeBest[0]?.rewardInfo.totalRate;
+                  const topRate = isCashOnly ? undefined : storeBest[0]?.rewardInfo.totalRate;
 
                   return (
                     <button
@@ -758,11 +773,10 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
                         handleStoreClick(store);
                         map?.panTo({ lat: store.lat, lng: store.lng });
                       }}
-                      className={`w-full flex items-center justify-between gap-2.5 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
-                        isSelected
+                      className={`w-full flex items-center justify-between gap-2.5 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${isSelected
                           ? "border-primary bg-primary/10 ring-1 ring-primary/40"
                           : "border-border/70 bg-background hover:bg-muted/60"
-                      }`}
+                        }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span
@@ -783,7 +797,11 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
                           </div>
                         </div>
                       </div>
-                      {topRate !== undefined ? (
+                      {isCashOnly ? (
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 flex-shrink-0">
+                          💵 僅收現金
+                        </span>
+                      ) : topRate !== undefined ? (
                         <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 flex-shrink-0">
                           {topRate.toFixed(1)}%
                         </span>
@@ -1093,6 +1111,12 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
                         </div>
                       );
                     })}
+                  </div>
+                ) : verifiedSubmission?.cashOnly ? (
+                  <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-center text-sm font-medium text-amber-800 dark:text-amber-200">
+                    {verifiedSubmission.status === "verified"
+                      ? "💵 此店家經社群實測確認為「僅收現金」，無法使用信用卡或行動支付回饋。"
+                      : "💵 已套用您的修訂為「僅收現金」（個人帳號即時生效；待 2～3 位網友實測確認後同步至全站）。"}
                   </div>
                 ) : (
                   <div className="p-4 bg-muted rounded-2xl text-center text-sm text-muted-foreground">

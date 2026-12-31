@@ -310,6 +310,25 @@ export interface MerchantPerk {
   stock?: number | null;
 }
 
+/**
+ * 決定目前帳號針對單一店家要套用的支付方式修訂：
+ * 1. 若目前登入者自己送過尚未被駁回的修訂，優先對自己帳號即時生效（即使尚在 pending）。
+ * 2. 否則僅套用全站已達社群實測門檻（status === 'verified'）的修訂。
+ */
+export function pickEffectiveStoreSubmission(
+  submissions: StorePaymentSubmission[] | undefined,
+  currentUserId?: string | null
+): StorePaymentSubmission | undefined {
+  if (!submissions || submissions.length === 0) return undefined;
+  if (currentUserId) {
+    const ownActive = submissions.find(
+      (s) => s.authorUserId === currentUserId && s.status !== 'rejected'
+    );
+    if (ownActive) return ownActive;
+  }
+  return submissions.find((s) => s.status === 'verified');
+}
+
 export async function fetchStorePaymentSubmissions(
   currentUserId?: string | null
 ): Promise<Record<string, StorePaymentSubmission[]>> {
