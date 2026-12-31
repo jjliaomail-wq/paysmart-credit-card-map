@@ -7,7 +7,7 @@ import { mockStores, mockCards, Store, mobilePayments } from "@/data/mockData";
 import { getBestCardsForStore, getPromotedCardRecommendation, getMergedCards, EvaluatedReward, PromotedCardRecommendation } from "@/utils/cardUtils";
 import { getLocalizedStore } from "@/utils/storeLocalization";
 import { fetchNearbyStoresCached, shouldFetchForMovement, getStoreStalenessInfo, GPS_DEBOUNCE_MS } from "@/lib/placesCache";
-import { ArrowLeft, MapPin, Navigation, Info, AlertTriangle, Trash2, CheckCircle2, RefreshCw, Pencil } from "lucide-react";
+import { ArrowLeft, MapPin, Navigation, Info, AlertTriangle, Trash2, CheckCircle2, RefreshCw, Pencil, Search } from "lucide-react";
 import Link from "next/link";
 import { CardAvatar } from "@/components/ui/CardAvatar";
 import { AffiliatePromoBanner } from "@/components/features/AffiliatePromoBanner";
@@ -188,6 +188,10 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
   const [fetchedStores, setFetchedStores] = useState<Store[]>(mockStores);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [isRefreshingArea, setIsRefreshingArea] = useState(false);
+  const [showAllInRadius, setShowAllInRadius] = useState(true);
+  const [locationQuery, setLocationQuery] = useState("");
+  const [isSearchingLocation, setIsSearchingLocation] = useState(false);
+  const [locationSearchError, setLocationSearchError] = useState<string | null>(null);
 
   // 固定初始 center，避免每次拖曳/定位造成地圖元件重新定位或重建
   const [initialCenter] = useState<google.maps.LatLngLiteral>(() => currentLocation || defaultCenter);
@@ -212,7 +216,7 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
 
     const limit = Math.max(1, searchResultLimit || 5);
     let sliced = pool;
-    if (pool.length > limit) {
+    if (!showAllInRadius && pool.length > limit) {
       const cutoffMeters = Math.round(pool[limit - 1].distance * 1000);
       sliced = pool.filter((d, idx) => idx < limit || Math.round(d.distance * 1000) <= cutoffMeters);
     }
@@ -228,7 +232,7 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
       return catMatch || kwMatch;
     });
     return filtered.length > 0 ? filtered : baseStores;
-  }, [fetchedStores, activeCategory, userLocation, currentLocation, searchRadius, searchResultLimit]);
+  }, [fetchedStores, activeCategory, userLocation, currentLocation, searchRadius, searchResultLimit, showAllInRadius]);
 
   const verifiedSubmission = useMemo(() => {
     if (!selectedStore) return undefined;
@@ -275,12 +279,11 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
   const handleRadiusChange = (nextRadius: number) => {
     const prevRadius = searchRadius || 500;
     setSearchRadius(nextRadius);
-    if (nextRadius > prevRadius) {
-      const refLat = userLocation?.lat ?? currentLocation?.lat ?? defaultCenter.lat;
-      const refLng = userLocation?.lng ?? currentLocation?.lng ?? defaultCenter.lng;
-      if (shouldFetchForMovement(refLat, refLng, userNationality || "zh-TW", nextRadius)) {
-        void fetchStoresData(refLat, refLng, false, nextRadius);
-      }
+    setShowAllInRadius(true);
+    const refLat = userLocation?.lat ?? currentLocation?.lat ?? defaultCenter.lat;
+    const refLng = userLocation?.lng ?? currentLocation?.lng ?? defaultCenter.lng;
+    if (nextRadius > prevRadius || shouldFetchForMovement(refLat, refLng, userNationality || "zh-TW", nextRadius)) {
+      void fetchStoresData(refLat, refLng, nextRadius > prevRadius, nextRadius);
     }
   };
 
@@ -303,8 +306,11 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
       });
       if (quotaExceeded) setGoogleMapsQuotaExceeded(true);
       let stores: Store[] = apiStores;
-      if (stores.length === 0) stores = mockStores.map((s) => getLocalizedStore(s, userNationality));
-      else stores = stores.map((s) => getLocalizedStore(s, userNationality));
+      if (stores.length === 0 && !forceRefresh && !userLocation && !currentLocation) {
+        stores = mockStores.map((s) => getLocalizedStore(s, userNationality));
+      } else {
+        stores = stores.map((s) => getLocalizedStore(s, userNationality));
+      }
       const distances = stores.map((store) => ({ store, distance: getDistance(lat, lng, store.lat, store.lng) }));
       distances.sort((a, b) => a.distance - b.distance);
       const sorted = distances.map((d) => d.store);
@@ -382,7 +388,37 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
     const lng = center ? center.lng() : (userLocation?.lng ?? defaultCenter.lng);
     setCurrentLocation(lat, lng);
     setUserLocation({ lat, lng });
+    setShowAllInRadius(true);
     void fetchStoresData(lat, lng, true, searchRadius || 500);
+  };
+
+  const handleSearchLocationSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = locationQuery.trim();
+    if (!q) return;
+    setIsSearchingLocation(true);
+    setLocationSearchError(null);
+    try {
+      const keyParam = googleMapsApiKey ? `&apiKey=${encodeURIComponent(googleMapsApiKey)}` : "";
+      const langParam = `&lang=${encodeURIComponent(userNationality || "zh-TW")}`;
+      const res = await fetch(`/api/places?q=${encodeURIComponent(q)}${keyParam}${langParam}`);
+      const data = await res.json();
+      if (!res.ok || !data.location) {
+        setLocationSearchError(data.error || "找不到該地點，請嘗試更明確的名稱或地址");
+        return;
+      }
+      const nextLoc = { lat: Number(data.location.lat), lng: Number(data.location.lng) };
+      setCurrentLocation(nextLoc.lat, nextLoc.lng);
+      setUserLocation(nextLoc);
+      setShowAllInRadius(true);
+      map?.panTo(nextLoc);
+      map?.setZoom(16);
+      await fetchStoresData(nextLoc.lat, nextLoc.lng, true, searchRadius || 500);
+    } catch {
+      setLocationSearchError("地點搜尋失敗，請稍後再試");
+    } finally {
+      setIsSearchingLocation(false);
+    }
   };
 
   const locateUser = () => {
@@ -435,6 +471,35 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
         </Link>
         <h1 className="text-2xl font-bold ml-2">搜尋附近店家</h1>
       </div>
+
+      {/* 更改搜尋位置列 */}
+      <form onSubmit={handleSearchLocationSubmit} className="px-4 mb-3">
+        <div className="flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={locationQuery}
+              onChange={(e) => {
+                setLocationQuery(e.target.value);
+                if (locationSearchError) setLocationSearchError(null);
+              }}
+              placeholder="輸入地點或地址切換位置（例如：台北車站、新竹巨城）"
+              className="w-full pl-9 pr-3 py-2 rounded-xl border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/40"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={isSearchingLocation || !locationQuery.trim()}
+            className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+          >
+            {isSearchingLocation ? "搜尋中..." : "切換位置"}
+          </button>
+        </div>
+        {locationSearchError && (
+          <p className="text-xs text-destructive mt-1.5 px-1">{locationSearchError}</p>
+        )}
+      </form>
 
       {googleMapsQuotaExceeded && (
         <div className="mx-4 mb-3 p-3 bg-amber-500/15 border-2 border-amber-500/40 rounded-2xl flex items-center justify-between gap-3">
@@ -734,15 +799,24 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
                   {displayedStores.length}
                 </span>
               </div>
-              {activeCategory && (
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setActiveCategory(null)}
-                  className="text-[11px] text-muted-foreground hover:text-foreground underline"
+                  onClick={() => setShowAllInRadius((v) => !v)}
+                  className="text-[11px] font-medium text-primary hover:underline"
                 >
-                  顯示全部
+                  {showAllInRadius ? `精簡前 ${searchResultLimit || 5} 家` : "顯示全部"}
                 </button>
-              )}
+                {activeCategory && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveCategory(null)}
+                    className="text-[11px] text-muted-foreground hover:text-foreground underline"
+                  >
+                    顯示全部類別
+                  </button>
+                )}
+              </div>
             </div>
 
             {displayedStores.length === 0 ? (

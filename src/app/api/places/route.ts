@@ -231,12 +231,62 @@ export async function GET(request: Request) {
   }
 
   const { searchParams } = new URL(request.url);
+  const queryText = searchParams.get('q')?.trim();
   const lat = searchParams.get('lat');
   const lng = searchParams.get('lng');
   const radius = searchParams.get('radius') || '500'; // Default 500m
   const clientApiKey = searchParams.get('apiKey');
   const lang = searchParams.get('lang') || 'zh-TW';
   const forceRefresh = searchParams.get('forceRefresh') === '1';
+
+  // 若帶入 q 參數，使用 Places API (New) Text Search 查詢目標地點座標（供「更改位置」使用）
+  if (queryText) {
+    const apiKey = clientApiKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: '尚未設定 Google Maps API 金鑰，請先至「我的」頁面進行設定。', missingKey: true },
+        { status: 400 }
+      );
+    }
+    try {
+      const textRes = await fetch('https://places.googleapis.com/v1/places:searchText', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': apiKey,
+          'X-Goog-FieldMask': 'places.displayName,places.location',
+        },
+        body: JSON.stringify({
+          textQuery: queryText,
+          languageCode: lang,
+          maxResultCount: 1,
+        }),
+      });
+      const textData = (await textRes.json()) as {
+        places?: Array<{ displayName?: { text?: string }; location?: { latitude?: number; longitude?: number } }>;
+        error?: { message?: string };
+      };
+      if (!textRes.ok) {
+        return NextResponse.json(
+          { error: textData.error?.message || '地點搜尋失敗' },
+          { status: textRes.status }
+        );
+      }
+      const first = textData.places?.[0];
+      if (!first?.location?.latitude || !first?.location?.longitude) {
+        return NextResponse.json({ error: `找不到「${queryText}」的位置` }, { status: 404 });
+      }
+      return NextResponse.json({
+        location: {
+          name: first.displayName?.text || queryText,
+          lat: first.location.latitude,
+          lng: first.location.longitude,
+        },
+      });
+    } catch {
+      return NextResponse.json({ error: '地點搜尋發生錯誤' }, { status: 500 });
+    }
+  }
 
   if (!lat || !lng) {
     return NextResponse.json({ error: 'Missing lat or lng' }, { status: 400 });
