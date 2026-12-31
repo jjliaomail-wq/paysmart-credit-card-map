@@ -42,6 +42,8 @@ export interface FetchPlacesResult {
   stores: Store[];
   fromCache: boolean;
   quotaExceeded: boolean;
+  error?: string;
+  missingKey?: boolean;
 }
 
 // 併發去重：同一網格同時只發一次請求
@@ -201,6 +203,8 @@ export async function fetchNearbyStoresCached(params: {
       const data = await res.json();
       const quotaExceeded = Boolean(data.isQuotaExceeded || res.status === 429);
       const stores: Store[] = Array.isArray(data.stores) ? data.stores : [];
+      const errorMsg = !res.ok && typeof data.error === 'string' ? data.error : undefined;
+      const missingKey = Boolean(data.missingKey);
 
       if (!quotaExceeded && stores.length > 0) {
         const prev = readGridCache(gridKey);
@@ -209,7 +213,7 @@ export async function fetchNearbyStoresCached(params: {
         setLastFetchedCoords(lat, lng, effectiveLang, nextMaxRadius);
       }
 
-      return { stores, fromCache: false, quotaExceeded };
+      return { stores, fromCache: false, quotaExceeded, error: errorMsg, missingKey };
     } finally {
       inFlightRequests.delete(inFlightKey);
     }

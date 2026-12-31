@@ -192,6 +192,7 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
   const [locationQuery, setLocationQuery] = useState("");
   const [isSearchingLocation, setIsSearchingLocation] = useState(false);
   const [locationSearchError, setLocationSearchError] = useState<string | null>(null);
+  const [storesFetchError, setStoresFetchError] = useState<string | null>(null);
 
   // 固定初始 center，避免每次拖曳/定位造成地圖元件重新定位或重建
   const [initialCenter] = useState<google.maps.LatLngLiteral>(() => currentLocation || defaultCenter);
@@ -293,10 +294,11 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
     forceRefresh = false,
     radiusOverride?: number
   ) => {
-    if (forceRefresh) setIsRefreshingArea(true);
+    setIsRefreshingArea(true);
+    setStoresFetchError(null);
     const effectiveRadius = radiusOverride ?? searchRadius ?? 500;
     try {
-      const { stores: apiStores, quotaExceeded } = await fetchNearbyStoresCached({
+      const { stores: apiStores, quotaExceeded, error } = await fetchNearbyStoresCached({
         lat,
         lng,
         lang: userNationality || "zh-TW",
@@ -305,8 +307,11 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
         forceRefresh,
       });
       if (quotaExceeded) setGoogleMapsQuotaExceeded(true);
+      if (error) {
+        setStoresFetchError(error);
+      }
       let stores: Store[] = apiStores;
-      if (stores.length === 0 && !forceRefresh && !userLocation && !currentLocation) {
+      if (stores.length === 0 && !forceRefresh && !userLocation && !currentLocation && !error) {
         stores = mockStores.map((s) => getLocalizedStore(s, userNationality));
       } else {
         stores = stores.map((s) => getLocalizedStore(s, userNationality));
@@ -331,8 +336,9 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
       }
     } catch (error) {
       console.error("Failed to fetch stores:", error);
+      setStoresFetchError("取得附近店家失敗，請稍後再試");
     } finally {
-      if (forceRefresh) setIsRefreshingArea(false);
+      setIsRefreshingArea(false);
     }
   };
 
@@ -819,9 +825,18 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
               </div>
             </div>
 
-            {displayedStores.length === 0 ? (
+            {storesFetchError ? (
+              <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-xs text-destructive space-y-1.5">
+                <p className="font-medium">{storesFetchError}</p>
+                <Link href="/profile" className="inline-block font-bold underline">
+                  前往「我的」檢查或更新 Google Maps 金鑰 →
+                </Link>
+              </div>
+            ) : displayedStores.length === 0 ? (
               <p className="text-xs text-muted-foreground py-3 text-center">
-                目前範圍內沒有符合條件的店家，可放大搜尋範圍或拖曳地圖後點擊「重新搜尋此區域」。
+                {isRefreshingArea
+                  ? "正在搜尋此區域的店家..."
+                  : "目前範圍內沒有符合條件的店家，可放大搜尋範圍或拖曳地圖後點擊「重新搜尋此區域」。"}
               </p>
             ) : (
               <div className="space-y-1.5 max-h-56 lg:max-h-72 overflow-y-auto pr-1">
