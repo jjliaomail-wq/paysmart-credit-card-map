@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useCardStore } from "@/store/useCardStore";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { fetchMerchantPerksList, redeemMerchantPerk, MerchantPerk } from "@/lib/supabase/sync";
 import { NATIONALITY_OPTIONS } from "@/utils/storeLocalization";
 import {
   ArrowLeft,
@@ -23,7 +24,9 @@ import {
   CloudOff,
   LogIn,
   LogOut,
-  User
+  User,
+  Award,
+  Gift
 } from "lucide-react";
 import Link from "next/link";
 
@@ -54,7 +57,21 @@ export default function ProfilePage() {
     lastSyncedAt,
     syncError,
     syncWithCloud,
+    userPoints,
+    pointsLedger,
+    fetchUserPoints,
   } = useCardStore();
+
+  const [perks, setPerks] = useState<MerchantPerk[]>([]);
+  const [redeemingId, setRedeemingId] = useState<string | null>(null);
+  const [redeemNotice, setRedeemNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    void fetchMerchantPerksList().then(setPerks);
+    if (authUser) {
+      void fetchUserPoints();
+    }
+  }, [authUser, fetchUserPoints]);
 
   const supabaseReady = isSupabaseConfigured();
   const [inputGeminiKey, setInputGeminiKey] = useState(geminiApiKey || "");
@@ -196,7 +213,7 @@ export default function ProfilePage() {
 
 
   return (
-    <div className="flex flex-col min-h-screen px-4 pt-8 pb-24 bg-background max-w-2xl mx-auto">
+    <div className="flex flex-col min-h-screen px-4 pt-8 pb-24 md:pb-12 bg-background max-w-5xl mx-auto">
       {/* 頂部導航 */}
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center">
@@ -353,6 +370,101 @@ export default function ProfilePage() {
             </div>
           </div>
         )}
+      </div>
+
+      {/* 0.5 貢獻積分與店家回饋兌換 */}
+      <div id="points" className="bg-card border border-border rounded-2xl p-5 shadow-sm mb-6">
+        <div className="flex items-center justify-between gap-3 mb-3">
+          <div className="flex items-center gap-2">
+            <Award className="w-5 h-5 text-amber-500" />
+            <h2 className="font-bold text-lg">貢獻積分與店家回饋</h2>
+          </div>
+          {authUser && (
+            <span className="px-3 py-1 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-extrabold">
+              目前累積：{userPoints} 積分
+            </span>
+          )}
+        </div>
+
+        <p className="text-xs text-muted-foreground leading-relaxed mb-4">
+          登入後於首頁或地圖點擊任一「店家名稱」即可修訂該店實際支援的支付方式（含現金）。經 <strong>2～3 位</strong>網友實測正確後，原修訂者可獲得 <strong>+10 積分</strong>（前 3 位驗證者各 <strong>+2 積分</strong>），未來可用積分兌換合作店家優惠！
+        </p>
+
+        {redeemNotice && (
+          <div className="mb-4 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
+            {redeemNotice}
+          </div>
+        )}
+
+        {authUser && pointsLedger.length > 0 && (
+          <div className="mb-4 space-y-1.5">
+            <h3 className="text-xs font-bold text-muted-foreground">近期積分紀錄</h3>
+            <div className="max-h-36 overflow-y-auto space-y-1.5 pr-1">
+              {pointsLedger.slice(0, 8).map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-muted/40 border border-border/50 text-xs"
+                >
+                  <span className="truncate text-foreground">{item.reason}</span>
+                  <span
+                    className={`font-extrabold whitespace-nowrap ${
+                      item.delta >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                    }`}
+                  >
+                    {item.delta >= 0 ? `+${item.delta}` : item.delta}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-2">
+          <h3 className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
+            <Gift className="w-3.5 h-3.5 text-primary" />
+            合作店家積分兌換
+          </h3>
+          {perks.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {perks.map((perk) => (
+                <div
+                  key={perk.id}
+                  className="p-3 rounded-xl border border-border bg-background flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-foreground truncate">{perk.storeName}</p>
+                    <p className="text-xs text-primary font-medium truncate">{perk.title}</p>
+                    {perk.description && (
+                      <p className="text-[11px] text-muted-foreground truncate">{perk.description}</p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!authUser || redeemingId === perk.id || userPoints < perk.pointsCost}
+                    onClick={async () => {
+                      setRedeemingId(perk.id);
+                      const res = await redeemMerchantPerk(perk.id);
+                      setRedeemingId(null);
+                      if (res.ok) {
+                        setRedeemNotice(`兌換成功！核銷碼：${res.redeemCode}`);
+                        await fetchUserPoints();
+                      } else {
+                        setRedeemNotice(res.error || '兌換失敗');
+                      }
+                    }}
+                    className="flex-shrink-0 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs font-bold disabled:opacity-40"
+                  >
+                    {perk.pointsCost} 分兌換
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="p-3 rounded-xl bg-muted/40 border border-dashed border-border text-xs text-muted-foreground">
+              合作店家優惠即將陸續上架，現在即可透過修訂與實測店家支付方式先累積積分！
+            </div>
+          )}
+        </div>
       </div>
 
       {/* 1. 客戶國籍與語系設定 */}

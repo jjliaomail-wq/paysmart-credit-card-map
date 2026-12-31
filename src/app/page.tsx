@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Search, MapPin, CreditCard, Navigation, Loader2, Info, Building2, ThumbsUp, AlertTriangle, ChevronRight, Calendar, Sparkles, Infinity as InfinityIcon, Calculator, Flame, CheckCircle2, Eye, Activity } from "lucide-react";
+import { Search, MapPin, CreditCard, Navigation, Loader2, Info, Building2, ThumbsUp, AlertTriangle, ChevronRight, Calendar, Sparkles, Infinity as InfinityIcon, Calculator, Flame, CheckCircle2, Eye, Activity, Pencil } from "lucide-react";
 import { useEffect, useRef, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useCardStore } from "@/store/useCardStore";
@@ -21,6 +21,7 @@ import {
 } from "@/components/features/PaymentFeedbackWidget";
 import { StoreCashAlert, makePaymentFeedbackKey } from "@/lib/supabase/sync";
 import { getPaymentAppLink, launchPaymentApp } from "@/lib/paymentAppLinks";
+import { StorePaymentEditModal } from "@/components/features/StorePaymentEditModal";
 
 function getDistance(lat1: number, lon1: number, lat2: number, lon2: number) {
   const R = 6371; // km
@@ -82,6 +83,7 @@ function CardRecommendationItem({
   hasLocalCashReport,
   hasCards,
   onPress,
+  onEditPayment,
   strategyMode,
   promotedCard
 }: {
@@ -93,6 +95,7 @@ function CardRecommendationItem({
   hasLocalCashReport?: boolean;
   hasCards: boolean;
   onPress: () => void;
+  onEditPayment: () => void;
   strategyMode: StrategyMode;
   promotedCard?: PromotedCardRecommendation | null;
 }) {
@@ -167,7 +170,20 @@ function CardRecommendationItem({
             )}
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <h3 className="font-bold text-lg leading-tight">{rec.store.name}</h3>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onEditPayment();
+              }}
+              className="group/name inline-flex items-center gap-1.5 text-left hover:text-primary transition-colors cursor-pointer"
+              title="點擊修訂此店支付方式"
+            >
+              <h3 className="font-bold text-lg leading-tight underline decoration-dashed decoration-border underline-offset-4 group-hover/name:decoration-primary">
+                {rec.store.name}
+              </h3>
+              <Pencil className="w-3.5 h-3.5 text-muted-foreground group-hover/name:text-primary flex-shrink-0" />
+            </button>
             <StoreRatingBadge storeId={rec.store.id} storeName={rec.store.name} />
           </div>
         </div>
@@ -525,6 +541,8 @@ export default function Home() {
     searchRadius,
     searchResultLimit,
     manualFloor,
+    storeSubmissions,
+    fetchStoreSubmissions,
   } = useCardStore();
   const router = useRouter();
   const [locationStatus, setLocationStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
@@ -534,6 +552,7 @@ export default function Home() {
   const [currentFloor, setCurrentFloor] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [editingStore, setEditingStore] = useState<Store | null>(null);
 
   // 進入頁面時累積記錄瀏覽次數，並動態自 Supabase 讀取最新聯盟行銷、雲端信用卡設定與社群評價
   useEffect(() => {
@@ -541,7 +560,8 @@ export default function Home() {
     fetchPromotedCards();
     fetchCloudCards();
     fetchCloudFeedback();
-  }, [recordPageView, fetchPromotedCards, fetchCloudCards, fetchCloudFeedback]);
+    fetchStoreSubmissions();
+  }, [recordPageView, fetchPromotedCards, fetchCloudCards, fetchCloudFeedback, fetchStoreSubmissions]);
 
   // 純反應式即時重算：一旦錢包內容、方案、策略模式、金額或篩選條件變更，零延遲瞬間重算排序
   const { recommendations, extraCategories } = useMemo(() => {
@@ -586,13 +606,20 @@ export default function Home() {
     }
 
     const recs = sliced.map(d => {
+      const verifiedSub = (storeSubmissions[d.store.id] || []).find(s => s.status === 'verified');
       const bestCards = getBestCardsForStore(
         d.store.id,
         ownedCardIds,
         ownedPaymentMethods,
         allCards,
         d.store.category,
-        { strategy: strategyMode, spendAmount, currentDate: new Date() }
+        {
+          strategy: strategyMode,
+          spendAmount,
+          currentDate: new Date(),
+          verifiedSupportedMethods: verifiedSub?.supportedMethods,
+          cashOnly: verifiedSub?.cashOnly,
+        }
       );
       return {
         store: d.store,
@@ -602,7 +629,7 @@ export default function Home() {
     });
 
     return { recommendations: recs, extraCategories: extras };
-  }, [nearbyStores, ownedCardIds, ownedPaymentMethods, customCards, cloudCards, strategyMode, spendAmount, currentLocation, searchResultLimit, searchRadius, searchQuery, selectedCategories]);
+  }, [nearbyStores, ownedCardIds, ownedPaymentMethods, customCards, cloudCards, strategyMode, spendAmount, currentLocation, searchResultLimit, searchRadius, searchQuery, selectedCategories, storeSubmissions]);
 
   const toggleCategory = (cat: string) => {
     setSelectedCategories(prev =>
@@ -736,6 +763,7 @@ export default function Home() {
         hasLocalCashReport={hasLocalCashReport}
         hasCards={hasCards}
         onPress={() => { setPendingStoreId(rec.store.id); router.push('/location'); }}
+        onEditPayment={() => setEditingStore(rec.store)}
         strategyMode={strategyMode}
         promotedCard={promotedCard}
       />
@@ -744,121 +772,225 @@ export default function Home() {
 
 
   return (
-    <div className="flex flex-col items-center px-4 pt-8 pb-24 space-y-8 relative">
+    <div className="w-full max-w-6xl mx-auto px-4 pt-6 pb-24 md:pb-12 relative">
       {/* Header / Wallet Link (only show if big buttons are hidden) */}
       {ownedCardIds.length > 0 && (
-        <div className="absolute top-6 right-4">
+        <div className="md:hidden absolute top-5 right-4">
           <Link href="/dashboard" className="p-2 bg-card border border-border rounded-full shadow-sm text-primary hover:bg-primary/5 flex items-center justify-center">
             <CreditCard className="w-5 h-5" />
           </Link>
         </div>
       )}
 
-      {/* Hero Section */}
-      <div className="text-center space-y-3">
-        <Link href="/">
-          <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-br from-primary to-primary/60 bg-clip-text text-transparent hover:opacity-80 transition-opacity">
-            PaySmart
-          </h1>
-        </Link>
-        <p className="text-muted-foreground">尋找最划算的支付組合</p>
-      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* 左欄（桌機版）：標題、策略切換、搜尋欄、統計 */}
+        <div className="lg:col-span-4 space-y-5">
+          {/* Hero Section */}
+          <div className="text-center lg:text-left space-y-2">
+            <Link href="/">
+              <h1 className="text-4xl font-extrabold tracking-tight bg-gradient-to-br from-primary to-primary/60 bg-clip-text text-transparent hover:opacity-80 transition-opacity">
+                PaySmart
+              </h1>
+            </Link>
+            <p className="text-muted-foreground text-sm">尋找最划算的支付組合</p>
+          </div>
 
-      {/* Quick Recommendation Widget */}
-      <div className="w-full max-w-sm">
-        {/* 策略切換：金額精算 vs 傻人無上限 */}
-        {ownedCardIds.length > 0 && (
-          <div className="mb-4 p-3 bg-card border border-border rounded-2xl shadow-sm space-y-2.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-primary" />
-                推薦模式
-              </span>
-              <span className="text-[10px] text-muted-foreground flex items-center gap-1">
-                <Calendar className="w-3 h-3 text-muted-foreground/80" />
-                {new Date().toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric', weekday: 'short' })}
-              </span>
+          {/* 策略切換：金額精算 vs 傻人無上限 */}
+          {ownedCardIds.length > 0 && (
+            <div className="p-3.5 bg-card border border-border rounded-2xl shadow-sm space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-primary" />
+                  推薦模式
+                </span>
+                <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+                  <Calendar className="w-3 h-3 text-muted-foreground/80" />
+                  {new Date().toLocaleDateString('zh-TW', { month: 'numeric', day: 'numeric', weekday: 'short' })}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1 bg-muted/60 p-1 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setStrategyMode('amount')}
+                  className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-lg text-xs font-bold transition-all ${strategyMode === 'amount'
+                    ? 'bg-background text-foreground shadow-xs border border-border/60'
+                    : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                >
+                  <Calculator className="w-3.5 h-3.5 text-primary" />
+                  精算用卡
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStrategyMode('uncapped')}
+                  className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-lg text-xs font-bold transition-all ${strategyMode === 'uncapped'
+                    ? 'bg-background text-foreground shadow-xs border border-border/60'
+                    : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                >
+                  <InfinityIcon className="w-3.5 h-3.5 text-blue-600" />
+                  懶人刷卡
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setStrategyMode('max_rate')}
+                  className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-lg text-xs font-bold transition-all ${strategyMode === 'max_rate'
+                    ? 'bg-background text-foreground shadow-xs border border-border/60'
+                    : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  title="推薦更強神卡"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                  推薦更強神卡
+                </button>
+              </div>
+
+              {strategyMode === 'amount' && (
+                <div className="flex items-center justify-between pt-1 border-t border-border/40">
+                  <span className="text-[11px] text-muted-foreground">預計消費金額：</span>
+                  <div className="flex items-center gap-1">
+                    <span className="text-xs font-bold text-muted-foreground">$</span>
+                    <input
+                      type="number"
+                      min="1"
+                      step="100"
+                      value={spendAmount}
+                      onChange={(e) => setSpendAmount(Math.max(1, Number(e.target.value) || 0))}
+                      className="w-20 px-2 py-0.5 text-right text-xs font-bold bg-background border border-border rounded-md focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                    <span className="text-[11px] text-muted-foreground">元</span>
+                  </div>
+                </div>
+              )}
+              {strategyMode === 'uncapped' && (
+                <p className="text-[10px] text-muted-foreground leading-tight">
+                  💡 懶人刷卡：自動過濾有每月加碼回饋上限的卡片，大額刷卡或懶人無腦刷不卡關。
+                </p>
+              )}
+              {strategyMode === 'max_rate' && (
+                <p className="text-[10px] text-muted-foreground leading-tight">
+                  💡 推薦更強神卡：比對市場中未在錢包的卡片，若有回饋更高之神卡將優先推薦；若無更高則照舊推薦您現有的最佳卡片。
+                </p>
+              )}
             </div>
+          )}
 
-            <div className="grid grid-cols-3 gap-1 bg-muted/60 p-1 rounded-xl">
-              <button
-                type="button"
-                onClick={() => setStrategyMode('amount')}
-                className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-lg text-xs font-bold transition-all ${strategyMode === 'amount'
-                  ? 'bg-background text-foreground shadow-xs border border-border/60'
-                  : 'text-muted-foreground hover:text-foreground'
-                  }`}
-              >
-                <Calculator className="w-3.5 h-3.5 text-primary" />
-                精算用卡
-              </button>
-              <button
-                type="button"
-                onClick={() => setStrategyMode('uncapped')}
-                className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-lg text-xs font-bold transition-all ${strategyMode === 'uncapped'
-                  ? 'bg-background text-foreground shadow-xs border border-border/60'
-                  : 'text-muted-foreground hover:text-foreground'
-                  }`}
-              >
-                <InfinityIcon className="w-3.5 h-3.5 text-blue-600" />
-                懶人刷卡
-              </button>
-              <button
-                type="button"
-                onClick={() => setStrategyMode('max_rate')}
-                className={`flex items-center justify-center gap-1 py-1.5 px-1 rounded-lg text-xs font-bold transition-all ${strategyMode === 'max_rate'
-                  ? 'bg-background text-foreground shadow-xs border border-border/60'
-                  : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                title="推薦更強神卡"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                推薦更強神卡
-              </button>
+          {/* Main Actions (Hidden after setup) */}
+          {ownedCardIds.length === 0 && (
+            <div className="grid grid-cols-2 gap-3">
+              <Link href="/location" className="flex flex-col items-center justify-center p-4 bg-card border border-border rounded-3xl shadow-sm hover:shadow-md transition-shadow">
+                <MapPin className="w-8 h-8 text-primary mb-2" />
+                <h2 className="text-sm font-bold">地圖搜尋</h2>
+              </Link>
+
+              <Link href="/dashboard" className="flex flex-col items-center justify-center p-4 bg-card border border-border rounded-3xl shadow-sm hover:shadow-md transition-shadow">
+                <CreditCard className="w-8 h-8 text-primary mb-2" />
+                <h2 className="text-sm font-bold">我的錢包</h2>
+              </Link>
             </div>
+          )}
 
-            {strategyMode === 'amount' && (
-              <div className="flex items-center justify-between pt-1 border-t border-border/40">
-                <span className="text-[11px] text-muted-foreground">預計消費金額：</span>
-                <div className="flex items-center gap-1">
-                  <span className="text-xs font-bold text-muted-foreground">$</span>
-                  <input
-                    type="number"
-                    min="1"
-                    step="100"
-                    value={spendAmount}
-                    onChange={(e) => setSpendAmount(Math.max(1, Number(e.target.value) || 0))}
-                    className="w-20 px-2 py-0.5 text-right text-xs font-bold bg-background border border-border rounded-md focus:outline-none focus:ring-1 focus:ring-primary"
-                  />
-                  <span className="text-[11px] text-muted-foreground">元</span>
+          {/* Search Bar */}
+          <div className="flex flex-col gap-2">
+            <label className="text-sm font-medium text-muted-foreground ml-1">搜尋附近店家</label>
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-5 h-5" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
+                  recordUsage();
+                }}
+                placeholder="搜尋特定店家 (如：全聯、7-11)"
+                className="w-full h-11 pl-10 pr-4 rounded-full border border-border bg-background shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 text-sm"
+              />
+            </div>
+          </div>
+
+          {/* 桌機版左側統計看板 */}
+          <div className="hidden lg:block pt-2 border-t border-border/60">
+            <div className="bg-card/70 backdrop-blur-xs border border-border/70 rounded-2xl p-4 shadow-xs">
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center font-bold text-xs">
+                    📊
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-foreground">使用數據即時統計</h4>
+                    <p className="text-[10px] text-muted-foreground">即時記錄系統瀏覽與精算使用次數</p>
+                  </div>
+                </div>
+                <span className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-semibold px-2 py-0.5 rounded-full border border-emerald-500/20 flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  即時
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="bg-background/90 p-2.5 rounded-xl border border-border/50 shadow-2xs">
+                  <div className="flex items-center gap-1.5 text-muted-foreground text-[11px]">
+                    <Eye className="w-3.5 h-3.5 text-blue-500" />
+                    <span>累積瀏覽</span>
+                  </div>
+                  <div className="mt-1 flex items-baseline gap-1">
+                    <span className="text-lg font-black text-foreground">{pageViewCount}</span>
+                    <span className="text-[10px] text-muted-foreground font-medium">次</span>
+                  </div>
+                </div>
+
+                <div className="bg-background/90 p-2.5 rounded-xl border border-border/50 shadow-2xs">
+                  <div className="flex items-center gap-1.5 text-muted-foreground text-[11px]">
+                    <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                    <span>累積使用</span>
+                  </div>
+                  <div className="mt-1 flex items-baseline gap-1">
+                    <span className="text-lg font-black text-foreground">{usageCount}</span>
+                    <span className="text-[10px] text-muted-foreground font-medium">次</span>
+                  </div>
+                </div>
+
+                <div className="bg-background/90 p-2.5 rounded-xl border border-border/50 shadow-2xs">
+                  <div className="flex items-center gap-1.5 text-muted-foreground text-[11px]">
+                    <CreditCard className="w-3.5 h-3.5 text-primary" />
+                    <span>持有卡片</span>
+                  </div>
+                  <div className="mt-1 flex items-baseline gap-1">
+                    <span className="text-lg font-black text-foreground">{ownedCardIds.length}</span>
+                    <span className="text-[10px] text-muted-foreground font-medium">張</span>
+                  </div>
+                </div>
+
+                <div className="bg-background/90 p-2.5 rounded-xl border border-border/50 shadow-2xs">
+                  <div className="flex items-center gap-1.5 text-muted-foreground text-[11px]">
+                    <ThumbsUp className="w-3.5 h-3.5 text-emerald-500" />
+                    <span>店家反饋</span>
+                  </div>
+                  <div className="mt-1 flex items-baseline gap-1">
+                    <span className="text-lg font-black text-foreground">{Object.keys(feedbackMap).length}</span>
+                    <span className="text-[10px] text-muted-foreground font-medium">筆</span>
+                  </div>
                 </div>
               </div>
-            )}
-            {strategyMode === 'uncapped' && (
-              <p className="text-[10px] text-muted-foreground leading-tight">
-                💡 懶人刷卡：自動過濾有每月加碼回饋上限的卡片，大額刷卡或懶人無腦刷不卡關。
-              </p>
-            )}
-            {strategyMode === 'max_rate' && (
-              <p className="text-[10px] text-muted-foreground leading-tight">
-                💡 推薦更強神卡：比對市場中未在錢包的卡片，若有回饋更高之神卡將優先推薦；若無更高則照舊推薦您現有的最佳卡片。
-              </p>
-            )}
-          </div>
-        )}
-
-        {/* 配額上限警告 */}
-        {googleMapsQuotaExceeded && (
-          <div className="mb-4 p-3.5 bg-amber-500/15 border-2 border-amber-500/40 rounded-2xl flex items-center justify-between gap-2 animate-pulse">
-            <div className="flex items-center gap-2 text-xs text-amber-800 dark:text-amber-200 font-medium">
-              <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0" />
-              <span>Google Maps API 金鑰已達調用上限！</span>
             </div>
-            <Link href="/profile" className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg whitespace-nowrap shadow-xs">
-              更新金鑰
-            </Link>
           </div>
-        )}
+        </div>
+
+        {/* 右欄（桌機版）：當前位置推薦 */}
+        <div className="lg:col-span-8 w-full">
+          {/* 配額上限警告 */}
+          {googleMapsQuotaExceeded && (
+            <div className="mb-4 p-3.5 bg-amber-500/15 border-2 border-amber-500/40 rounded-2xl flex items-center justify-between gap-2 animate-pulse">
+              <div className="flex items-center gap-2 text-xs text-amber-800 dark:text-amber-200 font-medium">
+                <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0" />
+                <span>Google Maps API 金鑰已達調用上限！</span>
+              </div>
+              <Link href="/profile" className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg whitespace-nowrap shadow-xs">
+                更新金鑰
+              </Link>
+            </div>
+          )}
 
         {ownedCardIds.length === 0 ? (
           <div className="p-5 bg-card border border-primary/20 rounded-3xl shadow-sm text-center space-y-3">
@@ -975,43 +1107,11 @@ export default function Home() {
             )}
           </div>
         )}
-      </div>
-
-      {/* Main Actions (Hidden after setup) */}
-      {ownedCardIds.length === 0 && (
-        <div className="grid grid-cols-2 w-full max-w-sm gap-4">
-          <Link href="/location" className="flex flex-col items-center justify-center p-4 bg-card border border-border rounded-3xl shadow-sm hover:shadow-md transition-shadow">
-            <MapPin className="w-8 h-8 text-primary mb-2" />
-            <h2 className="text-sm font-bold">地圖搜尋</h2>
-          </Link>
-
-          <Link href="/dashboard" className="flex flex-col items-center justify-center p-4 bg-card border border-border rounded-3xl shadow-sm hover:shadow-md transition-shadow">
-            <CreditCard className="w-8 h-8 text-primary mb-2" />
-            <h2 className="text-sm font-bold">我的錢包</h2>
-          </Link>
-        </div>
-      )}
-
-      {/* Search Bar */}
-      <div className="w-full max-w-sm flex flex-col gap-2">
-        <label className="text-sm font-medium text-muted-foreground ml-2">搜尋附近店家</label>
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-5 h-5" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              recordUsage();
-            }}
-            placeholder="搜尋特定店家 (如：全聯、7-11)"
-            className="w-full h-12 pl-10 pr-4 rounded-full border border-border bg-background shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50"
-          />
         </div>
       </div>
 
-      {/* 底部瀏覽次數與使用次數統計看板 */}
-      <div className="w-full max-w-sm pt-2 border-t border-border/60">
+      {/* 手機版底部瀏覽次數與使用次數統計看板 */}
+      <div className="lg:hidden w-full mt-6 pt-4 border-t border-border/60">
         <div className="bg-card/70 backdrop-blur-xs border border-border/70 rounded-2xl p-4 shadow-xs">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
@@ -1076,6 +1176,11 @@ export default function Home() {
           </div>
         </div>
       </div>
+
+      <StorePaymentEditModal
+        store={editingStore}
+        onClose={() => setEditingStore(null)}
+      />
     </div>
   );
 }
