@@ -279,19 +279,25 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
       const refLat = userLocation?.lat ?? currentLocation?.lat ?? defaultCenter.lat;
       const refLng = userLocation?.lng ?? currentLocation?.lng ?? defaultCenter.lng;
       if (shouldFetchForMovement(refLat, refLng, userNationality || "zh-TW", nextRadius)) {
-        void fetchStoresData(refLat, refLng, false);
+        void fetchStoresData(refLat, refLng, false, nextRadius);
       }
     }
   };
 
-  const fetchStoresData = async (lat: number, lng: number, forceRefresh = false) => {
+  const fetchStoresData = async (
+    lat: number,
+    lng: number,
+    forceRefresh = false,
+    radiusOverride?: number
+  ) => {
     if (forceRefresh) setIsRefreshingArea(true);
+    const effectiveRadius = radiusOverride ?? searchRadius ?? 500;
     try {
       const { stores: apiStores, quotaExceeded } = await fetchNearbyStoresCached({
         lat,
         lng,
         lang: userNationality || "zh-TW",
-        radius: searchRadius || 500,
+        radius: effectiveRadius,
         apiKey: googleMapsApiKey,
         forceRefresh,
       });
@@ -303,6 +309,10 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
       distances.sort((a, b) => a.distance - b.distance);
       const sorted = distances.map((d) => d.store);
       setFetchedStores(sorted);
+
+      if (forceRefresh) {
+        setSelectedStore((prev) => (prev && sorted.some((s) => s.id === prev.id) ? prev : null));
+      }
 
       // 若有 pending store，自動選中
       if (pendingStoreId) {
@@ -372,7 +382,7 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
     const lng = center ? center.lng() : (userLocation?.lng ?? defaultCenter.lng);
     setCurrentLocation(lat, lng);
     setUserLocation({ lat, lng });
-    void fetchStoresData(lat, lng, true);
+    void fetchStoresData(lat, lng, true, searchRadius || 500);
   };
 
   const locateUser = () => {
@@ -623,8 +633,8 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
                 type="button"
                 onClick={() => handleRadiusChange(opt.value)}
                 className={`flex-shrink-0 px-2.5 py-1 rounded-full text-xs font-bold border transition-all ${(searchRadius || 500) === opt.value
-                    ? "bg-primary text-primary-foreground border-primary shadow-2xs"
-                    : "bg-card border-border text-muted-foreground hover:text-foreground"
+                  ? "bg-primary text-primary-foreground border-primary shadow-2xs"
+                  : "bg-card border-border text-muted-foreground hover:text-foreground"
                   }`}
               >
                 {opt.label}
@@ -774,8 +784,8 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
                         map?.panTo({ lat: store.lat, lng: store.lng });
                       }}
                       className={`w-full flex items-center justify-between gap-2.5 p-2.5 rounded-xl border text-left transition-all cursor-pointer ${isSelected
-                          ? "border-primary bg-primary/10 ring-1 ring-primary/40"
-                          : "border-border/70 bg-background hover:bg-muted/60"
+                        ? "border-primary bg-primary/10 ring-1 ring-primary/40"
+                        : "border-border/70 bg-background hover:bg-muted/60"
                         }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
