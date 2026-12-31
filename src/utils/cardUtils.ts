@@ -150,11 +150,19 @@ export function getBestCardsForStore(
     strategy?: StrategyMode; // 'amount' | 'uncapped'
     spendAmount?: number;     // 預設 500
     currentDate?: Date;       // 預設當下日期
+    verifiedSupportedMethods?: string[]; // 社群實測驗證通過的店家支援支付方式
+    cashOnly?: boolean;       // 社群實測驗證該店僅收現金
   }
 ): EvaluatedReward[] {
   const strategy = options?.strategy || 'amount';
   const spendAmount = options?.spendAmount !== undefined ? options?.spendAmount : 500;
   const currentDate = options?.currentDate || new Date();
+  const verifiedMethods = options?.verifiedSupportedMethods;
+
+  if (options?.cashOnly) return [];
+  if (verifiedMethods && verifiedMethods.length > 0 && !verifiedMethods.some((m) => m !== 'cash')) {
+    return [];
+  }
 
   const ownedCards = allCards.filter(card => ownedCardIds.includes(card.id));
   if (ownedCards.length === 0) return [];
@@ -167,11 +175,16 @@ export function getBestCardsForStore(
 
     // 檢查此卡片在此店家是否被排除「一般消費基礎回饋」
     const isBaseExcluded = card.excludedBaseStoreIds?.includes(storeId);
-    const effectiveBaseRate = isBaseExcluded ? 0 : card.baseRate;
+    const physicalSupported = !verifiedMethods || verifiedMethods.length === 0 || verifiedMethods.includes('physical');
+    const effectiveBaseRate = isBaseExcluded || !physicalSupported ? 0 : card.baseRate;
 
     // 基準預設：一般消費（通常無上限）
     let bestMatch: EvaluatedReward['rewardInfo'] = {
-      description: isBaseExcluded ? '一般消費 (該通路不回饋)' : '一般消費 (無上限)',
+      description: isBaseExcluded
+        ? '一般消費 (該通路不回饋)'
+        : !physicalSupported
+          ? '社群回報該店不支援實體卡'
+          : '一般消費 (無上限)',
       totalRate: effectiveBaseRate,
       baseRate: effectiveBaseRate,
       extraRate: 0,
@@ -203,11 +216,20 @@ export function getBestCardsForStore(
         return;
       }
 
-      // 2. 支付方式使用者必須擁有
+      // 2. 支付方式使用者必須擁有，且需符合店家已驗證的支援支付方式
       const isMethodOwned =
         reward.paymentMethod === 'all' ||
         ownedPaymentMethods.includes(reward.paymentMethod);
       if (!isMethodOwned) return;
+
+      if (
+        verifiedMethods &&
+        verifiedMethods.length > 0 &&
+        reward.paymentMethod !== 'all' &&
+        !verifiedMethods.includes(reward.paymentMethod)
+      ) {
+        return;
+      }
 
       // 3. 店家是否適用（支援 excludedStoreIds 與 storeCategory 匹配）
       const storeMatches = isRewardMatchingStore(reward, storeId, storeCategory, spendAmount);
@@ -300,6 +322,7 @@ export function getBestCardsForStore(
       };
     });
 
+    if (!physicalSupported && !hasSpecificReward) return;
     validRewards.push({ card, rewardInfo: bestMatch });
   });
 

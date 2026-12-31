@@ -275,3 +275,288 @@ export async function fetchCloudCardsConfig(): Promise<CloudCardsResult | null> 
   }
 }
 
+// ── 店家支付方式社群修訂 & 積分系統 ──────────────────────────────────────────
+
+export interface StorePaymentSubmission {
+  id: string;
+  storeId: string;
+  storeName: string;
+  authorUserId: string;
+  supportedMethods: string[]; // 包含 'cash', 'physical', 'linepay', ...
+  cashOnly: boolean;
+  note?: string | null;
+  status: 'pending' | 'verified' | 'rejected';
+  upvotesCount: number;
+  downvotesCount: number;
+  rewardGranted: boolean;
+  createdAt: string;
+  myVote?: 'accurate' | 'inaccurate' | null;
+}
+
+export interface PointsLedgerEntry {
+  id: string;
+  delta: number;
+  reason: string;
+  createdAt: string;
+}
+
+export interface MerchantPerk {
+  id: string;
+  storeId?: string | null;
+  storeName: string;
+  title: string;
+  description?: string | null;
+  pointsCost: number;
+  stock?: number | null;
+}
+
+export async function fetchStorePaymentSubmissions(
+  currentUserId?: string | null
+): Promise<Record<string, StorePaymentSubmission[]>> {
+  const result: Record<string, StorePaymentSubmission[]> = {};
+  try {
+    const supabase = createClient();
+    if (!supabase) return result;
+
+    const { data, error } = await supabase
+      .from('store_payment_submissions')
+      .select('*')
+      .neq('status', 'rejected')
+      .order('created_at', { ascending: false })
+      .limit(200);
+
+    if (error || !data) return result;
+
+    const myVotesMap: Record<string, 'accurate' | 'inaccurate'> = {};
+    if (currentUserId && data.length > 0) {
+      const subIds = data.map((r: { id: string }) => r.id);
+      const { data: votesData } = await supabase
+        .from('submission_votes')
+        .select('submission_id, vote')
+        .eq('voter_user_id', currentUserId)
+        .in('submission_id', subIds);
+
+      if (votesData) {
+        for (const v of votesData as Array<{ submission_id: string; vote: 'accurate' | 'inaccurate' }>) {
+          myVotesMap[v.submission_id] = v.vote;
+        }
+      }
+    }
+
+    for (const row of data as Array<{
+      id: string;
+      store_id: string;
+      store_name: string;
+      author_user_id: string;
+      supported_methods: string[];
+      cash_only: boolean;
+      note?: string | null;
+      status: 'pending' | 'verified' | 'rejected';
+      upvotes_count: number;
+      downvotes_count: number;
+      reward_granted: boolean;
+      created_at: string;
+    }>) {
+      const entry: StorePaymentSubmission = {
+        id: row.id,
+        storeId: row.store_id,
+        storeName: row.store_name,
+        authorUserId: row.author_user_id,
+        supportedMethods: Array.isArray(row.supported_methods) ? row.supported_methods : [],
+        cashOnly: Boolean(row.cash_only),
+        note: row.note,
+        status: row.status,
+        upvotesCount: row.upvotes_count || 0,
+        downvotesCount: row.downvotes_count || 0,
+        rewardGranted: Boolean(row.reward_granted),
+        createdAt: row.created_at,
+        myVote: myVotesMap[row.id] ?? null,
+      };
+      if (!result[entry.storeId]) result[entry.storeId] = [];
+      result[entry.storeId].push(entry);
+    }
+    return result;
+  } catch {
+    return result;
+  }
+}
+
+export async function submitStorePaymentRevision(params: {
+  storeId: string;
+  storeName: string;
+  authorUserId: string;
+  supportedMethods: string[];
+  cashOnly: boolean;
+  note?: string;
+}): Promise<{ ok: boolean; error?: string; submission?: StorePaymentSubmission }> {
+  try {
+    const supabase = createClient();
+    if (!supabase) return { ok: false, error: '尚未設定雲端資料庫連線' };
+
+    const { data, error } = await supabase
+      .from('store_payment_submissions')
+      .insert({
+        store_id: params.storeId,
+        store_name: params.storeName,
+        author_user_id: params.authorUserId,
+        supported_methods: params.supportedMethods,
+        cash_only: params.cashOnly,
+        note: params.note?.trim() || null,
+      })
+      .select()
+      .single();
+
+    if (error || !data) {
+      return { ok: false, error: error?.message || '送出修訂失敗，請確認已執行最新 schema.sql' };
+    }
+
+    return {
+      ok: true,
+      submission: {
+        id: data.id,
+        storeId: data.store_id,
+        storeName: data.store_name,
+        authorUserId: data.author_user_id,
+        supportedMethods: Array.isArray(data.supported_methods) ? data.supported_methods : params.supportedMethods,
+        cashOnly: Boolean(data.cash_only),
+        note: data.note,
+        status: data.status,
+        upvotesCount: data.upvotes_count || 0,
+        downvotesCount: data.downvotes_count || 0,
+        rewardGranted: Boolean(data.reward_granted),
+        createdAt: data.created_at,
+        myVote: null,
+      },
+    };
+  } catch {
+    return { ok: false, error: '網路連線失敗' };
+  }
+}
+
+export async function voteStorePaymentSubmission(params: {
+  submissionId: string;
+  voterUserId: string;
+  vote: 'accurate' | 'inaccurate';
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const supabase = createClient();
+    if (!supabase) return { ok: false, error: '尚未設定雲端資料庫連線' };
+
+    const { error } = await supabase.from('submission_votes').upsert(
+      {
+        submission_id: params.submissionId,
+        voter_user_id: params.voterUserId,
+        vote: params.vote,
+      },
+      { onConflict: 'submission_id,voter_user_id' }
+    );
+
+    if (error) {
+      return {
+        ok: false,
+        error: error.message.includes('policy')
+          ? '不能對自己提交的修訂投票'
+          : error.message,
+      };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, error: '投票失敗，請稍後再試' };
+  }
+}
+
+export async function fetchUserPointsSummary(userId: string): Promise<{
+  totalPoints: number;
+  ledger: PointsLedgerEntry[];
+}> {
+  try {
+    const supabase = createClient();
+    if (!supabase) return { totalPoints: 0, ledger: [] };
+
+    const { data, error } = await supabase
+      .from('user_points_ledger')
+      .select('id, delta, reason, created_at')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(50);
+
+    if (error || !data) return { totalPoints: 0, ledger: [] };
+
+    const ledger: PointsLedgerEntry[] = (
+      data as Array<{ id: string; delta: number; reason: string; created_at: string }>
+    ).map((row) => ({
+      id: row.id,
+      delta: row.delta,
+      reason: row.reason,
+      createdAt: row.created_at,
+    }));
+
+    const totalPoints = ledger.reduce((sum, item) => sum + item.delta, 0);
+    return { totalPoints, ledger };
+  } catch {
+    return { totalPoints: 0, ledger: [] };
+  }
+}
+
+export async function fetchMerchantPerksList(): Promise<MerchantPerk[]> {
+  try {
+    const supabase = createClient();
+    if (!supabase) return [];
+
+    const { data, error } = await supabase
+      .from('merchant_perks')
+      .select('id, store_id, store_name, title, description, points_cost, stock')
+      .eq('is_active', true)
+      .order('points_cost', { ascending: true });
+
+    if (error || !data) return [];
+
+    return (
+      data as Array<{
+        id: string;
+        store_id?: string | null;
+        store_name: string;
+        title: string;
+        description?: string | null;
+        points_cost: number;
+        stock?: number | null;
+      }>
+    ).map((row) => ({
+      id: row.id,
+      storeId: row.store_id,
+      storeName: row.store_name,
+      title: row.title,
+      description: row.description,
+      pointsCost: row.points_cost,
+      stock: row.stock,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function redeemMerchantPerk(perkId: string): Promise<{
+  ok: boolean;
+  redeemCode?: string;
+  balance?: number;
+  error?: string;
+}> {
+  try {
+    const supabase = createClient();
+    if (!supabase) return { ok: false, error: '尚未設定雲端資料庫連線' };
+
+    const { data, error } = await supabase.rpc('redeem_merchant_perk', {
+      p_perk_id: perkId,
+    });
+
+    if (error) return { ok: false, error: error.message };
+    const res = data as { ok?: boolean; redeem_code?: string; balance?: number; error?: string } | null;
+    if (!res?.ok) {
+      return { ok: false, error: res?.error || '兌換失敗' };
+    }
+    return { ok: true, redeemCode: res.redeem_code, balance: res.balance };
+  } catch {
+    return { ok: false, error: '兌換失敗，請稍後再試' };
+  }
+}
+

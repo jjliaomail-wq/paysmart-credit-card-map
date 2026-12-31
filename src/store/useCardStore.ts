@@ -7,8 +7,12 @@ import {
   trackUsageEvent,
   fetchCloudCardsConfig,
   fetchCloudFeedbackStats,
+  fetchStorePaymentSubmissions,
+  fetchUserPointsSummary,
   CloudFeedbackSummary,
   StoreCashAlert,
+  StorePaymentSubmission,
+  PointsLedgerEntry,
 } from '@/lib/supabase/sync';
 import {
   SyncableSettings,
@@ -98,6 +102,13 @@ interface CardStore {
 
   // 帳號登入與跨平台設定同步 (選用登入)
   authUser: AuthUser | null;
+
+  // 店家支付方式社群修訂 & 積分系統
+  storeSubmissions: Record<string, StorePaymentSubmission[]>;
+  userPoints: number;
+  pointsLedger: PointsLedgerEntry[];
+  fetchStoreSubmissions: () => Promise<void>;
+  fetchUserPoints: () => Promise<void>;
   syncStatus: SyncStatus;
   lastSyncedAt: number | null;
   syncError: string | null;
@@ -184,9 +195,29 @@ export const useCardStore = create<CardStore>()(
       syncError: null,
       settingsUpdatedAt: 0,
 
+      storeSubmissions: {},
+      userPoints: 0,
+      pointsLedger: [],
+
+      fetchStoreSubmissions: async () => {
+        const userId = get().authUser?.id ?? null;
+        const grouped = await fetchStorePaymentSubmissions(userId);
+        set({ storeSubmissions: grouped });
+      },
+
+      fetchUserPoints: async () => {
+        const userId = get().authUser?.id;
+        if (!userId) {
+          set({ userPoints: 0, pointsLedger: [] });
+          return;
+        }
+        const { totalPoints, ledger } = await fetchUserPointsSummary(userId);
+        set({ userPoints: totalPoints, pointsLedger: ledger });
+      },
+
       setAuthUser: (user) => set((state) => ({
         authUser: user,
-        ...(user ? {} : { syncStatus: 'idle', syncError: null }),
+        ...(user ? {} : { syncStatus: 'idle', syncError: null, userPoints: 0, pointsLedger: [] }),
         // 若剛登出，保留本機設定即可
         ...(user && state.authUser?.id !== user.id ? { syncStatus: 'idle', syncError: null } : {}),
       })),
@@ -745,6 +776,9 @@ export const useCardStore = create<CardStore>()(
           lastSyncedAt: _lastSyncedAt,
           syncError: _syncError,
           isPromotedLoading: _isPromotedLoading,
+          storeSubmissions: _storeSubmissions,
+          userPoints: _userPoints,
+          pointsLedger: _pointsLedger,
           ...persisted
         } = state;
         void _authUser;
@@ -752,6 +786,9 @@ export const useCardStore = create<CardStore>()(
         void _lastSyncedAt;
         void _syncError;
         void _isPromotedLoading;
+        void _storeSubmissions;
+        void _userPoints;
+        void _pointsLedger;
         return persisted;
       },
     }

@@ -7,10 +7,11 @@ import { mockStores, mockCards, Store, mobilePayments } from "@/data/mockData";
 import { getBestCardsForStore, getPromotedCardRecommendation, getMergedCards, EvaluatedReward, PromotedCardRecommendation } from "@/utils/cardUtils";
 import { getLocalizedStore } from "@/utils/storeLocalization";
 import { fetchNearbyStoresCached, shouldFetchForMovement, getStoreStalenessInfo, GPS_DEBOUNCE_MS } from "@/lib/placesCache";
-import { ArrowLeft, MapPin, Navigation, Info, AlertTriangle, Trash2, CheckCircle2, RefreshCw } from "lucide-react";
+import { ArrowLeft, MapPin, Navigation, Info, AlertTriangle, Trash2, CheckCircle2, RefreshCw, Pencil } from "lucide-react";
 import Link from "next/link";
 import { CardAvatar } from "@/components/ui/CardAvatar";
 import { AffiliatePromoBanner } from "@/components/features/AffiliatePromoBanner";
+import { StorePaymentEditModal } from "@/components/features/StorePaymentEditModal";
 import {
   PaymentVoteControls,
   StoreCashAlertBanner,
@@ -160,13 +161,16 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
     searchResultLimit,
     manualFloor,
     setManualFloor,
+    storeSubmissions,
+    fetchStoreSubmissions,
   } = useCardStore();
 
   useEffect(() => {
     fetchPromotedCards();
     fetchCloudCards();
     fetchCloudFeedback();
-  }, [fetchPromotedCards, fetchCloudCards, fetchCloudFeedback]);
+    fetchStoreSubmissions();
+  }, [fetchPromotedCards, fetchCloudCards, fetchCloudFeedback, fetchStoreSubmissions]);
 
   const { isLoaded, loadError } = useJsApiLoader({
     id: "google-map-script",
@@ -178,6 +182,7 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
   const [map, setMap] = useState<google.maps.Map | null>(null);
   const [userLocation, setUserLocation] = useState<google.maps.LatLngLiteral | null>(currentLocation);
   const [selectedStore, setSelectedStore] = useState<Store | null>(null);
+  const [editingStore, setEditingStore] = useState<Store | null>(null);
   const [fetchedStores, setFetchedStores] = useState<Store[]>(mockStores);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [isRefreshingArea, setIsRefreshingArea] = useState(false);
@@ -223,6 +228,11 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
     return filtered.length > 0 ? filtered : baseStores;
   }, [fetchedStores, activeCategory, userLocation, currentLocation, searchRadius, searchResultLimit]);
 
+  const verifiedSubmission = useMemo(() => {
+    if (!selectedStore) return undefined;
+    return (storeSubmissions[selectedStore.id] || []).find((s) => s.status === "verified");
+  }, [selectedStore, storeSubmissions]);
+
   const bestCards = useMemo<EvaluatedReward[]>(() => {
     if (!selectedStore) return [];
     return getBestCardsForStore(
@@ -231,9 +241,15 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
       ownedPaymentMethods,
       allCards,
       selectedStore.category,
-      { strategy: strategyMode, spendAmount, currentDate: new Date() }
+      {
+        strategy: strategyMode,
+        spendAmount,
+        currentDate: new Date(),
+        verifiedSupportedMethods: verifiedSubmission?.supportedMethods,
+        cashOnly: verifiedSubmission?.cashOnly,
+      }
     );
-  }, [selectedStore, ownedCardIds, ownedPaymentMethods, allCards, strategyMode, spendAmount]);
+  }, [selectedStore, ownedCardIds, ownedPaymentMethods, allCards, strategyMode, spendAmount, verifiedSubmission]);
 
   const promotedCard = useMemo<PromotedCardRecommendation | null>(() => {
     if (!selectedStore) return null;
@@ -387,7 +403,7 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-background">
+    <div className="flex flex-col min-h-screen bg-background max-w-6xl mx-auto w-full">
       <div className="flex items-center p-4">
         <Link href="/" className="p-2 -ml-2 text-muted-foreground hover:text-foreground">
           <ArrowLeft className="w-6 h-6" />
@@ -407,7 +423,8 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
         </div>
       )}
 
-      <div className="px-4 relative flex-1 flex flex-col">
+      <div className="px-4 relative flex-1 flex flex-col lg:grid lg:grid-cols-12 lg:gap-6 lg:items-start">
+        <div className="lg:col-span-7 flex flex-col">
         {/* ── 地圖 ── */}
         <div className="relative mb-4 shadow-sm border rounded-2xl overflow-hidden bg-muted">
           {!isLoaded ? (
@@ -646,8 +663,10 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
           </div>
         </div>
 
+        </div>
+
         {/* ── 選中店家面板 ── */}
-        <div className="flex-1 pb-24">
+        <div className="flex-1 pb-24 md:pb-12 lg:col-span-5">
           {!selectedStore ? (
             <div className="flex flex-col items-center justify-center py-10 text-muted-foreground border border-dashed rounded-2xl">
               <MapPin className="w-8 h-8 mb-2 opacity-50" />
@@ -665,7 +684,17 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
                   />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <h2 className="text-xl font-bold truncate">{selectedStore.name}</h2>
+                      <button
+                        type="button"
+                        onClick={() => setEditingStore(selectedStore)}
+                        className="group/title inline-flex items-center gap-1.5 text-left hover:text-primary transition-colors cursor-pointer min-w-0"
+                        title="點擊修訂此店支付方式"
+                      >
+                        <h2 className="text-xl font-bold truncate underline decoration-dashed decoration-border underline-offset-4 group-hover/title:decoration-primary">
+                          {selectedStore.name}
+                        </h2>
+                        <Pencil className="w-3.5 h-3.5 text-muted-foreground group-hover/title:text-primary flex-shrink-0" />
+                      </button>
                       <StoreRatingBadge storeId={selectedStore.id} storeName={selectedStore.name} />
                       {selectedStaleness.isStale && (
                         <span className="text-[10px] font-medium text-muted-foreground bg-muted px-1.5 py-0.5 rounded-full">
@@ -944,6 +973,11 @@ function LocationContent({ resolvedMapsApiKey }: { resolvedMapsApiKey: string })
           })()}
         </div>
       </div>
+
+      <StorePaymentEditModal
+        store={editingStore}
+        onClose={() => setEditingStore(null)}
+      />
     </div>
   );
 }

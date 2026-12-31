@@ -48,12 +48,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="zh-TW" className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col bg-background text-foreground pb-16">
+      <body className="min-h-full flex flex-col bg-background text-foreground pb-16 md:pb-0">
         <AuthSyncProvider />
         <MobileHeader />
         <main className="flex-1 overflow-y-auto">
           {children}
-          <footer className="max-w-2xl mx-auto px-4 py-5 border-t border-border/50 text-center text-[11px] text-muted-foreground space-y-1">
+          <footer className="max-w-6xl mx-auto px-4 py-5 border-t border-border/50 text-center text-[11px] text-muted-foreground space-y-1">
             <p className="font-semibold text-foreground/80">
               謹慎理財 信用至上 ・ 網站內已依法規配置「謹慎理財 信用至上」警語，且不提供任何私下退佣返利
             </p>

@@ -3,7 +3,7 @@ import { CreditCard, MapPin, Search, User } from "lucide-react";
 
 export function BottomNav() {
   return (
-    <nav className="fixed bottom-0 left-0 z-50 w-full h-16 bg-background/80 backdrop-blur-xl border-t border-border">
+    <nav className="md:hidden fixed bottom-0 left-0 z-50 w-full h-16 bg-background/80 backdrop-blur-xl border-t border-border">
       <div className="grid h-full max-w-lg grid-cols-4 mx-auto font-medium">
         <Link href="/" className="inline-flex flex-col items-center justify-center px-5 hover:bg-muted group">
           <Search className="w-5 h-5 mb-1 text-muted-foreground group-hover:text-primary transition-colors" />

@@ -222,7 +222,7 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="flex flex-col min-h-screen px-4 pt-8 pb-28 bg-background max-w-2xl mx-auto">
+    <div className="flex flex-col min-h-screen px-4 pt-8 pb-28 md:pb-12 bg-background max-w-5xl mx-auto">
       {/* Header */}
       <div className="flex items-center mb-6">
         <Link href="/" className="p-2 -ml-2 text-muted-foreground hover:text-foreground transition-colors">

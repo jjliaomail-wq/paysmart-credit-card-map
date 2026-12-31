@@ -60,6 +60,8 @@ export function AuthSyncProvider() {
 
       if (isNewUser) {
         await store.syncWithCloud('auto');
+        void store.fetchUserPoints();
+        void store.fetchStoreSubmissions();
         lastSnapshotRef.current = serializeSyncableSettings(useCardStore.getState());
       }
     };

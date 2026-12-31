@@ -227,3 +227,298 @@ from public.usage_events
 group by 1
 order by 1 desc;
 
+-- ============================================================================
+-- 9. 店家支付方式社群修訂表 (登入後可提交修訂；需 2~3 位使用者實測正確後生效並發放積分)
+-- ============================================================================
+create table if not exists public.store_payment_submissions (
+  id uuid primary key default gen_random_uuid(),
+  store_id text not null,
+  store_name text not null,
+  author_user_id uuid not null references auth.users(id) on delete cascade,
+  supported_methods jsonb not null default '[]'::jsonb, -- 例如 ["cash", "physical", "linepay"]
+  cash_only boolean not null default false,
+  note text,
+  status text not null default 'pending' check (status in ('pending', 'verified', 'rejected')),
+  upvotes_count integer not null default 0,
+  downvotes_count integer not null default 0,
+  reward_granted boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_store_payment_submissions_store
+  on public.store_payment_submissions (store_id, status, created_at desc);
+
+alter table public.store_payment_submissions enable row level security;
+
+drop policy if exists "Anyone can read store submissions" on public.store_payment_submissions;
+create policy "Anyone can read store submissions"
+  on public.store_payment_submissions
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Authenticated users can insert own submissions" on public.store_payment_submissions;
+create policy "Authenticated users can insert own submissions"
+  on public.store_payment_submissions
+  for insert
+  to authenticated
+  with check (auth.uid() = author_user_id);
+
+-- ============================================================================
+-- 10. 店家支付修訂實測投票表 (每人對同一筆限投一次，且不可投自己的修訂)
+-- ============================================================================
+create table if not exists public.submission_votes (
+  id uuid primary key default gen_random_uuid(),
+  submission_id uuid not null references public.store_payment_submissions(id) on delete cascade,
+  voter_user_id uuid not null references auth.users(id) on delete cascade,
+  vote text not null check (vote in ('accurate', 'inaccurate')),
+  reward_granted boolean not null default false,
+  created_at timestamptz not null default now(),
+  unique (submission_id, voter_user_id)
+);
+
+alter table public.submission_votes enable row level security;
+
+drop policy if exists "Anyone can read submission votes" on public.submission_votes;
+create policy "Anyone can read submission votes"
+  on public.submission_votes
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Authenticated users can vote on others submissions" on public.submission_votes;
+create policy "Authenticated users can vote on others submissions"
+  on public.submission_votes
+  for insert
+  to authenticated
+  with check (
+    auth.uid() = voter_user_id
+    and exists (
+      select 1 from public.store_payment_submissions s
+      where s.id = submission_id and s.author_user_id <> auth.uid()
+    )
+  );
+
+drop policy if exists "Authenticated users can update own vote" on public.submission_votes;
+create policy "Authenticated users can update own vote"
+  on public.submission_votes
+  for update
+  to authenticated
+  using (auth.uid() = voter_user_id)
+  with check (auth.uid() = voter_user_id);
+
+-- ============================================================================
+-- 11. 使用者積分流水帳本 (可稽核、可扣點兌換店家回饋)
+-- ============================================================================
+create table if not exists public.user_points_ledger (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  delta integer not null,
+  reason text not null,
+  submission_id uuid references public.store_payment_submissions(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_user_points_ledger_user
+  on public.user_points_ledger (user_id, created_at desc);
+
+alter table public.user_points_ledger enable row level security;
+
+drop policy if exists "Users can read own points ledger" on public.user_points_ledger;
+create policy "Users can read own points ledger"
+  on public.user_points_ledger
+  for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+-- ============================================================================
+-- 12. 合作店家積分兌換表 (預留未來店家優惠兌換)
+-- ============================================================================
+create table if not exists public.merchant_perks (
+  id uuid primary key default gen_random_uuid(),
+  store_id text,
+  store_name text not null,
+  title text not null,
+  description text,
+  points_cost integer not null check (points_cost > 0),
+  stock integer, -- null = 無限量
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+
+alter table public.merchant_perks enable row level security;
+
+drop policy if exists "Anyone can read active merchant perks" on public.merchant_perks;
+create policy "Anyone can read active merchant perks"
+  on public.merchant_perks
+  for select
+  to anon, authenticated
+  using (is_active = true);
+
+create table if not exists public.perk_redemptions (
+  id uuid primary key default gen_random_uuid(),
+  perk_id uuid not null references public.merchant_perks(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  points_spent integer not null,
+  redeem_code text not null,
+  status text not null default 'issued' check (status in ('issued', 'used', 'expired')),
+  created_at timestamptz not null default now()
+);
+
+alter table public.perk_redemptions enable row level security;
+
+drop policy if exists "Users can read own perk redemptions" on public.perk_redemptions;
+create policy "Users can read own perk redemptions"
+  on public.perk_redemptions
+  for select
+  to authenticated
+  using (auth.uid() = user_id);
+
+-- ============================================================================
+-- 13. Trigger：當有實測投票時自動統計並發放積分 (需 >= 2 票正確且正確率 >= 70%)
+-- ============================================================================
+create or replace function public.handle_submission_vote()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_up integer;
+  v_down integer;
+  v_sub record;
+  v_vote_row record;
+begin
+  select
+    count(*) filter (where vote = 'accurate'),
+    count(*) filter (where vote = 'inaccurate')
+  into v_up, v_down
+  from public.submission_votes
+  where submission_id = new.submission_id;
+
+  select * into v_sub
+  from public.store_payment_submissions
+  where id = new.submission_id
+  for update;
+
+  if not found then
+    return new;
+  end if;
+
+  if v_up >= 2 and (v_up * 10) >= ((v_up + v_down) * 7) then
+    update public.store_payment_submissions
+    set
+      upvotes_count = v_up,
+      downvotes_count = v_down,
+      status = 'verified',
+      reward_granted = true,
+      updated_at = now()
+    where id = new.submission_id;
+
+    -- 首次達標：發放 +10 積分給原修訂者
+    if not v_sub.reward_granted then
+      insert into public.user_points_ledger (user_id, delta, reason, submission_id)
+      values (
+        v_sub.author_user_id,
+        10,
+        '修訂「' || v_sub.store_name || '」支付方式通過社群實測',
+        v_sub.id
+      );
+    end if;
+
+    -- 獎勵前 3 位投下實測正確的驗證者 (+2 積分)
+    for v_vote_row in
+      select id, voter_user_id
+      from public.submission_votes
+      where submission_id = new.submission_id
+        and vote = 'accurate'
+        and reward_granted = false
+      order by created_at asc
+      limit 3
+    loop
+      update public.submission_votes set reward_granted = true where id = v_vote_row.id;
+      insert into public.user_points_ledger (user_id, delta, reason, submission_id)
+      values (
+        v_vote_row.voter_user_id,
+        2,
+        '實測驗證「' || v_sub.store_name || '」支付資訊',
+        v_sub.id
+      );
+    end loop;
+  elsif v_down >= 2 and (v_down * 10) > ((v_up + v_down) * 5) then
+    update public.store_payment_submissions
+    set
+      upvotes_count = v_up,
+      downvotes_count = v_down,
+      status = 'rejected',
+      updated_at = now()
+    where id = new.submission_id;
+  else
+    update public.store_payment_submissions
+    set
+      upvotes_count = v_up,
+      downvotes_count = v_down,
+      updated_at = now()
+    where id = new.submission_id;
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_submission_vote_points on public.submission_votes;
+create trigger trg_submission_vote_points
+  after insert or update on public.submission_votes
+  for each row execute function public.handle_submission_vote();
+
+-- 積分兌換合作店家優惠 RPC
+create or replace function public.redeem_merchant_perk(p_perk_id uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_user_id uuid := auth.uid();
+  v_perk record;
+  v_balance integer;
+  v_code text;
+begin
+  if v_user_id is null then
+    return jsonb_build_object('ok', false, 'error', '請先登入');
+  end if;
+
+  select * into v_perk from public.merchant_perks where id = p_perk_id and is_active = true for update;
+  if not found then
+    return jsonb_build_object('ok', false, 'error', '優惠不存在或已下架');
+  end if;
+
+  if v_perk.stock is not null and v_perk.stock <= 0 then
+    return jsonb_build_object('ok', false, 'error', '此優惠已兌換完畢');
+  end if;
+
+  select coalesce(sum(delta), 0) into v_balance
+  from public.user_points_ledger
+  where user_id = v_user_id;
+
+  if v_balance < v_perk.points_cost then
+    return jsonb_build_object('ok', false, 'error', '積分不足');
+  end if;
+
+  v_code := 'PS-' || upper(substr(md5(gen_random_uuid()::text), 1, 8));
+
+  insert into public.user_points_ledger (user_id, delta, reason)
+  values (v_user_id, -v_perk.points_cost, '兌換「' || v_perk.store_name || ' - ' || v_perk.title || '」');
+
+  insert into public.perk_redemptions (perk_id, user_id, points_spent, redeem_code)
+  values (v_perk.id, v_user_id, v_perk.points_cost, v_code);
+
+  if v_perk.stock is not null then
+    update public.merchant_perks set stock = stock - 1 where id = v_perk.id;
+  end if;
+
+  return jsonb_build_object('ok', true, 'redeem_code', v_code, 'balance', v_balance - v_perk.points_cost);
+end;
+$$;
+
