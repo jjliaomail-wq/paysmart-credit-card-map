@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { checkRateLimit } from '@/lib/rateLimit';
+import { AI_PROVIDER_PRESETS, AiProviderId } from '@/lib/aiProviders';
 
 const GEMINI_MODEL_CANDIDATES = Array.from(
   new Set(
@@ -34,13 +35,13 @@ async function callGeminiWithOAuth(
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
   const body = useSearchGrounding
     ? {
-        contents: [{ parts: [{ text: prompt }] }],
-        tools: [{ googleSearch: {} }],
-      }
+      contents: [{ parts: [{ text: prompt }] }],
+      tools: [{ googleSearch: {} }],
+    }
     : {
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json' },
-      };
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { responseMimeType: 'application/json' },
+    };
 
   const res = await fetch(url, {
     method: 'POST',
@@ -193,6 +194,108 @@ async function callGeminiWithFallback(apiKey: string, prompt: string): Promise<s
   throw lastError;
 }
 
+async function callOpenAICompatible(params: {
+  apiKey: string;
+  baseUrl: string;
+  model: string;
+  prompt: string;
+}): Promise<string> {
+  const endpoint = `${params.baseUrl.replace(/\/$/, '')}/chat/completions`;
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${params.apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: params.model,
+      messages: [
+        { role: 'system', content: '你是一個台灣信用卡專家，請僅輸出合法的純 JSON 物件，不要加其他解釋文字。' },
+        { role: 'user', content: params.prompt },
+      ],
+      temperature: 0.2,
+    }),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`[${res.status} ${res.statusText}] ${errText.slice(0, 300)}`);
+  }
+  const data = (await res.json()) as {
+    choices?: Array<{ message?: { content?: string } }>;
+  };
+  return data?.choices?.[0]?.message?.content ?? '';
+}
+
+async function callAnthropic(params: {
+  apiKey: string;
+  model: string;
+  prompt: string;
+}): Promise<string> {
+  const res = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: {
+      'x-api-key': params.apiKey,
+      'anthropic-version': '2023-06-01',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: params.model,
+      max_tokens: 2048,
+      system: '你是一個台灣信用卡專家，請僅輸出合法的純 JSON 物件，不要加其他解釋文字。',
+      messages: [{ role: 'user', content: params.prompt }],
+    }),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`[${res.status} ${res.statusText}] ${errText.slice(0, 300)}`);
+  }
+  const data = (await res.json()) as {
+    content?: Array<{ type?: string; text?: string }>;
+  };
+  return data?.content?.find((c) => c.type === 'text')?.text ?? '';
+}
+
+async function callAiProvider(params: {
+  provider: AiProviderId;
+  apiKey: string;
+  model?: string;
+  baseUrl?: string;
+  prompt: string;
+}): Promise<string> {
+  const preset = AI_PROVIDER_PRESETS[params.provider] || AI_PROVIDER_PRESETS.gemini;
+  if (params.provider === 'gemini') {
+    return callGeminiWithFallback(params.apiKey, params.prompt);
+  }
+  const targetModel = params.model?.trim() || preset.defaultModel;
+  if (params.provider === 'anthropic') {
+    return callAnthropic({ apiKey: params.apiKey, model: targetModel, prompt: params.prompt });
+  }
+  const targetBaseUrl =
+    (params.provider === 'custom' ? params.baseUrl?.trim() : '') || preset.defaultBaseUrl;
+  if (!targetBaseUrl) {
+    throw new Error('請填寫自訂 AI 服務的 Base URL（例如 https://api.deepseek.com/v1）');
+  }
+  return callOpenAICompatible({
+    apiKey: params.apiKey,
+    baseUrl: targetBaseUrl,
+    model: targetModel,
+    prompt: params.prompt,
+  });
+}
+
+function formatFriendlyAiError(provider: AiProviderId, errText: string): string {
+  if (provider === 'gemini') return formatFriendlyGeminiError(errText);
+  const label = AI_PROVIDER_PRESETS[provider]?.label || provider;
+  const lower = errText.toLowerCase();
+  if (errText.includes('401') || lower.includes('invalid api key') || lower.includes('authentication')) {
+    return `${label} API 金鑰無效或已過期，請確認金鑰是否完整複製。`;
+  }
+  if (errText.includes('404') || lower.includes('model')) {
+    return `${label} 找不到指定的模型名稱，請檢查「模型名稱」設定。`;
+  }
+  return `${label} 連線失敗：${errText}`;
+}
+
 export async function POST(request: Request) {
   // IP 速率限制保護（每分鐘單一 IP 最多 15 次）
   const rateLimit = checkRateLimit(request, { limit: 15, windowMs: 60 * 1000 });
@@ -211,7 +314,20 @@ export async function POST(request: Request) {
     );
   }
 
-  const { query, bank, apiKey: clientApiKey, searchDate, mode } = await request.json();
+  const {
+    query,
+    bank,
+    apiKey: clientApiKey,
+    provider: rawProvider,
+    model: clientModel,
+    baseUrl: clientBaseUrl,
+    searchDate,
+    mode,
+  } = await request.json();
+
+  const provider: AiProviderId =
+    rawProvider && rawProvider in AI_PROVIDER_PRESETS ? (rawProvider as AiProviderId) : 'gemini';
+  const providerLabel = AI_PROVIDER_PRESETS[provider].label;
 
   if (!query && mode !== 'list_bank_cards') {
     return NextResponse.json({ error: 'Missing query' }, { status: 400 });
@@ -220,17 +336,17 @@ export async function POST(request: Request) {
   const now = new Date();
   const dateLabel = searchDate || `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`;
 
-  const apiKey = clientApiKey || process.env.GEMINI_API_KEY;
+  const apiKey = clientApiKey || (provider === 'gemini' ? process.env.GEMINI_API_KEY : undefined);
   if (!apiKey) {
     return NextResponse.json(
-      { error: '請先在「我的」頁面填寫 Gemini API Key，才能啟用 AI 搜尋功能！' },
+      { error: `請先在「我的」頁面填寫 ${providerLabel} API Key，才能啟用 AI 搜尋功能！` },
       { status: 401 }
     );
   }
 
   if (mode === 'list_bank_cards' && bank) {
     const listPrompt = `
-      你是一個台灣信用卡專家。請以「${dateLabel}」為基準日期，使用 Google 搜尋查詢「${bank}」官方網站上的信用卡總覽，盡可能列出該銀行目前發行中及經典仍可續用之舊卡（最多 15 張）。
+      你是一個台灣信用卡專家。請以「${dateLabel}」為基準日期，盡可能列出「${bank}」目前發行中及經典仍可續用之信用卡總覽（最多 15 張）。
       
       請僅回傳一個純 JSON 物件（不要多餘解釋文字），格式如下：
       {
@@ -248,7 +364,13 @@ export async function POST(request: Request) {
     `;
 
     try {
-      const responseText = await callGeminiWithFallback(apiKey, listPrompt);
+      const responseText = await callAiProvider({
+        provider,
+        apiKey,
+        model: clientModel,
+        baseUrl: clientBaseUrl,
+        prompt: listPrompt,
+      });
       const listData = JSON.parse(extractJsonFromText(responseText));
       return NextResponse.json(listData);
     } catch (error: unknown) {
@@ -256,14 +378,15 @@ export async function POST(request: Request) {
       const isQuota =
         errText.includes('429') ||
         errText.includes('RESOURCE_EXHAUSTED') ||
-        errText.toLowerCase().includes('quota');
+        errText.toLowerCase().includes('quota') ||
+        errText.toLowerCase().includes('rate limit');
       if (isQuota) {
         return NextResponse.json(
-          { error: '⚠️ Gemini API 金鑰已達調用上限！請前往「我的」更新金鑰。', isQuotaExceeded: true },
+          { error: `⚠️ ${providerLabel} API 金鑰已達調用上限！請前往「我的」更新金鑰。`, isQuotaExceeded: true },
           { status: 429 }
         );
       }
-      return NextResponse.json({ error: formatFriendlyGeminiError(errText) }, { status: 500 });
+      return NextResponse.json({ error: formatFriendlyAiError(provider, errText) }, { status: 500 });
     }
   }
 
@@ -297,12 +420,18 @@ export async function POST(request: Request) {
     `;
 
   try {
-    const responseText = await callGeminiWithFallback(apiKey, prompt);
+    const responseText = await callAiProvider({
+      provider,
+      apiKey,
+      model: clientModel,
+      baseUrl: clientBaseUrl,
+      prompt,
+    });
 
     const cardData = JSON.parse(extractJsonFromText(responseText));
     return NextResponse.json(cardData);
   } catch (error: unknown) {
-    console.error('Gemini API Error:', error);
+    console.error(`${providerLabel} API Error:`, error);
     const errText = error instanceof Error ? error.message : String(error);
     const isQuota =
       errText.includes('429') ||
@@ -313,7 +442,7 @@ export async function POST(request: Request) {
     if (isQuota) {
       return NextResponse.json(
         {
-          error: '⚠️ Gemini API 金鑰已達調用上限 (Quota Exceeded)！請前往「我的」設定更新金鑰。',
+          error: `⚠️ ${providerLabel} API 金鑰已達調用上限 (Quota Exceeded)！請前往「我的」設定更新金鑰。`,
           isQuotaExceeded: true,
           quotaType: 'gemini',
         },
@@ -322,7 +451,7 @@ export async function POST(request: Request) {
     }
 
     return NextResponse.json(
-      { error: formatFriendlyGeminiError(errText) },
+      { error: formatFriendlyAiError(provider, errText) },
       { status: 500 }
     );
   }

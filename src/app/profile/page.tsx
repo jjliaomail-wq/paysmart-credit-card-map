@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useCardStore } from "@/store/useCardStore";
 import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { fetchMerchantPerksList, redeemMerchantPerk, MerchantPerk } from "@/lib/supabase/sync";
+import { AI_PROVIDER_LIST, AI_PROVIDER_PRESETS, AiProviderId } from "@/lib/aiProviders";
 import { NATIONALITY_OPTIONS } from "@/utils/storeLocalization";
 import {
   ArrowLeft,
@@ -36,6 +37,12 @@ export default function ProfilePage() {
     setUserNationality,
     geminiApiKey,
     setGeminiApiKey,
+    aiProvider,
+    setAiProvider,
+    aiModel,
+    setAiModel,
+    aiBaseUrl,
+    setAiBaseUrl,
     googleMapsApiKey,
     setGoogleMapsApiKey,
     geminiQuotaExceeded,
@@ -75,6 +82,9 @@ export default function ProfilePage() {
 
   const supabaseReady = isSupabaseConfigured();
   const [inputGeminiKey, setInputGeminiKey] = useState(geminiApiKey || "");
+  const [inputAiProvider, setInputAiProvider] = useState<AiProviderId>(aiProvider || "gemini");
+  const [inputAiModel, setInputAiModel] = useState(aiModel || "");
+  const [inputAiBaseUrl, setInputAiBaseUrl] = useState(aiBaseUrl || "");
   const [inputMapsKey, setInputMapsKey] = useState(googleMapsApiKey || "");
   const [showGeminiKey, setShowGeminiKey] = useState(false);
   const [showMapsKey, setShowMapsKey] = useState(false);
@@ -125,9 +135,13 @@ export default function ProfilePage() {
 
   const handleSaveGeminiKey = () => {
     const trimmed = inputGeminiKey.trim();
+    setAiProvider(inputAiProvider);
+    setAiModel(inputAiModel.trim());
+    setAiBaseUrl(inputAiBaseUrl.trim());
     setGeminiApiKey(trimmed || null);
     setGeminiQuotaExceeded(false);
-    triggerSavedNotice("Gemini API 金鑰已儲存！");
+    const label = AI_PROVIDER_PRESETS[inputAiProvider]?.label || "AI";
+    triggerSavedNotice(`${label} 設定與金鑰已儲存！`);
   };
 
   const handleSaveMapsKey = () => {
@@ -140,7 +154,7 @@ export default function ProfilePage() {
   const handleTestGemini = async () => {
     const keyToTest = inputGeminiKey.trim() || geminiApiKey;
     if (!keyToTest) {
-      setGeminiTestMsg({ type: 'error', text: '請先輸入 Gemini API 金鑰' });
+      setGeminiTestMsg({ type: 'error', text: '請先輸入 AI API 金鑰' });
       return;
     }
     setTestingGemini(true);
@@ -149,11 +163,18 @@ export default function ProfilePage() {
       const res = await fetch('/api/search-card', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: 'CUBE卡', bank: '國泰世華', apiKey: keyToTest })
+        body: JSON.stringify({
+          query: 'CUBE卡',
+          bank: '國泰世華',
+          apiKey: keyToTest,
+          provider: inputAiProvider,
+          model: inputAiModel.trim() || undefined,
+          baseUrl: inputAiBaseUrl.trim() || undefined,
+        })
       });
       const data = await res.json();
       if (res.ok) {
-        setGeminiTestMsg({ type: 'success', text: '✅ 連線成功！金鑰正常可用' });
+        setGeminiTestMsg({ type: 'success', text: `✅ ${AI_PROVIDER_PRESETS[inputAiProvider].label} 連線成功！金鑰正常可用` });
         setGeminiQuotaExceeded(false);
       } else {
         if (data.isQuotaExceeded || res.status === 429) {
@@ -668,13 +689,13 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* 2. Gemini API 金鑰設定 */}
+      {/* 2. AI 智慧搜尋 API 金鑰設定（支援多家模型） */}
       <div className={`bg-card border rounded-2xl p-5 shadow-sm mb-6 transition-all ${geminiQuotaExceeded ? "border-amber-500 ring-2 ring-amber-500/20" : "border-border"
         }`}>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-indigo-500" />
-            <h2 className="font-bold text-lg">Gemini API 金鑰</h2>
+            <h2 className="font-bold text-lg">AI 智慧搜尋 API（支援多家模型）</h2>
           </div>
           {geminiQuotaExceeded && (
             <span className="text-[11px] bg-amber-500/20 text-amber-700 dark:text-amber-400 px-2 py-0.5 rounded-full font-bold flex items-center gap-1">
@@ -684,14 +705,67 @@ export default function ProfilePage() {
         </div>
         <div className="mb-3 p-3 bg-muted/40 border border-border/60 rounded-xl text-xs text-muted-foreground space-y-1 leading-relaxed">
           <p><strong className="text-foreground">💡 這個 API 是做什麼的？</strong></p>
-          <p>• 用來「AI 搜尋新信用卡」與「按倒讚時自動重查最新回饋」。</p>
-          <p>• <strong className="text-foreground">不填也不影響</strong>首頁定位推薦、地圖搜尋跟手動記卡，只是無法一鍵讓 AI 幫忙抓卡片資料。</p>
-          <p>• 金鑰只會存在您的手機瀏覽器裡，不會上傳到其他地方。</p>
+          <p>• 用來「AI 搜尋新信用卡」與「按倒讚時自動重查最新回饋」，可自由選擇 Google Gemini、OpenAI、Claude、Groq、OpenRouter 或 DeepSeek／Ollama 等自訂端點。</p>
+          <p>• <strong className="text-foreground">不填也不影響</strong>首頁定位推薦、地圖搜尋跟手動記卡。</p>
+          <p>• 金鑰只會存在您的裝置瀏覽器裡，不會上傳雲端。</p>
         </div>
 
         {geminiQuotaExceeded && (
           <div className="p-2.5 bg-amber-500/10 border border-amber-500/30 rounded-xl mb-3 text-xs text-amber-700 dark:text-amber-300 font-medium">
-            ⚠️ 提醒：您目前的 Gemini API 金鑰已達調用上限 (Quota Exceeded)，請在下方輸入並更新新的金鑰！
+            ⚠️ 提醒：您目前的 AI API 金鑰已達調用上限 (Quota Exceeded)，可更換金鑰或切換其他家 AI 供應商！
+          </div>
+        )}
+
+        {/* 選擇 AI 供應商 */}
+        <div className="mb-3">
+          <label className="block text-xs font-bold text-foreground mb-1.5">AI 供應商</label>
+          <select
+            value={inputAiProvider}
+            onChange={(e) => {
+              const next = e.target.value as AiProviderId;
+              setInputAiProvider(next);
+              setGeminiTestMsg(null);
+            }}
+            className="w-full bg-background border border-border rounded-xl px-3 py-2.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary/40"
+          >
+            {AI_PROVIDER_LIST.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+          <p className="text-[11px] text-muted-foreground mt-1">
+            {AI_PROVIDER_PRESETS[inputAiProvider].hint}
+          </p>
+        </div>
+
+        {/* 自訂端點 URL（僅 custom 顯示） */}
+        {inputAiProvider === "custom" && (
+          <div className="mb-3">
+            <label className="block text-xs font-bold text-foreground mb-1.5">API Base URL（OpenAI 相容）</label>
+            <input
+              type="url"
+              value={inputAiBaseUrl}
+              onChange={(e) => setInputAiBaseUrl(e.target.value)}
+              placeholder={AI_PROVIDER_PRESETS.custom.defaultBaseUrl}
+              className="w-full bg-background border border-border rounded-xl px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/40"
+            />
+          </div>
+        )}
+
+        {/* 模型名稱（選填，留空使用預設） */}
+        {inputAiProvider !== "gemini" && (
+          <div className="mb-3">
+            <label className="block text-xs font-bold text-foreground mb-1.5">
+              模型名稱（選填，留空預設：{AI_PROVIDER_PRESETS[inputAiProvider].defaultModel}）
+            </label>
+            <input
+              type="text"
+              value={inputAiModel}
+              onChange={(e) => setInputAiModel(e.target.value)}
+              placeholder={AI_PROVIDER_PRESETS[inputAiProvider].defaultModel}
+              className="w-full bg-background border border-border rounded-xl px-3 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/40"
+            />
           </div>
         )}
 
@@ -700,7 +774,7 @@ export default function ProfilePage() {
             type={showGeminiKey ? "text" : "password"}
             value={inputGeminiKey}
             onChange={(e) => setInputGeminiKey(e.target.value)}
-            placeholder="AIzaSy..."
+            placeholder={AI_PROVIDER_PRESETS[inputAiProvider].keyPlaceholder}
             className="w-full bg-background border border-border rounded-xl pl-4 pr-11 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 font-mono shadow-sm"
           />
           <button
@@ -726,7 +800,7 @@ export default function ProfilePage() {
             onClick={handleSaveGeminiKey}
             className="flex-1 py-2.5 px-4 rounded-xl bg-primary text-primary-foreground font-bold text-sm hover:opacity-90 transition-opacity shadow-sm"
           >
-            儲存 Gemini 金鑰
+            儲存 AI 設定與金鑰
           </button>
           <button
             onClick={handleTestGemini}
@@ -737,11 +811,11 @@ export default function ProfilePage() {
             {testingGemini ? "測試中..." : "測試連線"}
           </button>
           <a
-            href="https://aistudio.google.com/app/apikey"
+            href={AI_PROVIDER_PRESETS[inputAiProvider].docsUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="p-2.5 rounded-xl border border-border hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-            title="前往 Google AI Studio 免費申請金鑰"
+            title={`前往 ${AI_PROVIDER_PRESETS[inputAiProvider].label} 申請金鑰`}
           >
             <ExternalLink className="w-4 h-4" />
           </a>

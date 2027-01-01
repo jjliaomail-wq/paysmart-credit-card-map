@@ -94,6 +94,9 @@ export default function DashboardPage() {
     deleteCard,
     geminiApiKey,
     setGeminiApiKey,
+    aiProvider,
+    aiModel,
+    aiBaseUrl,
     geminiQuotaExceeded,
     setGeminiQuotaExceeded,
     googleMapsQuotaExceeded,
@@ -146,7 +149,14 @@ export default function DashboardPage() {
       const res = await fetch("/api/search-card", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bank, mode: "list_bank_cards", apiKey: geminiApiKey }),
+        body: JSON.stringify({
+          bank,
+          mode: "list_bank_cards",
+          apiKey: geminiApiKey,
+          provider: aiProvider,
+          model: aiModel || undefined,
+          baseUrl: aiBaseUrl || undefined,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -176,10 +186,10 @@ export default function DashboardPage() {
   const trimmedSearch = localSearch.trim().toLowerCase();
   const filteredCards = trimmedSearch
     ? allCards.filter(
-        (c) =>
-          c.name.toLowerCase().includes(trimmedSearch) ||
-          c.bank.toLowerCase().includes(trimmedSearch)
-      )
+      (c) =>
+        c.name.toLowerCase().includes(trimmedSearch) ||
+        c.bank.toLowerCase().includes(trimmedSearch)
+    )
     : [];
   const filteredBanks = trimmedSearch
     ? TAIWAN_BANKS.filter((b) => b.toLowerCase().includes(trimmedSearch))
@@ -200,7 +210,14 @@ export default function DashboardPage() {
       const res = await fetch("/api/search-card", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: q, bank: guessedBank, apiKey: geminiApiKey }),
+        body: JSON.stringify({
+          query: q,
+          bank: guessedBank,
+          apiKey: geminiApiKey,
+          provider: aiProvider,
+          model: aiModel || undefined,
+          baseUrl: aiBaseUrl || undefined,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -245,7 +262,14 @@ export default function DashboardPage() {
       const res = await fetch("/api/search-card", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query: newCardName.trim(), bank: addingBank, apiKey: geminiApiKey }),
+        body: JSON.stringify({
+          query: newCardName.trim(),
+          bank: addingBank,
+          apiKey: geminiApiKey,
+          provider: aiProvider,
+          model: aiModel || undefined,
+          baseUrl: aiBaseUrl || undefined,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -344,280 +368,280 @@ export default function DashboardPage() {
             <p className="text-xs text-muted-foreground/70 mt-1">在下方新增您的第一張卡片</p>
           </div>
         ) : (
-        <div className="grid grid-cols-1 gap-2.5">
+          <div className="grid grid-cols-1 gap-2.5">
             {ownedCards.map((card) => {
               const feedback = cardFeedbackMap?.[card.id];
               const isFeedbackOpen = feedbackOpenCardId === card.id;
               return (
-              <div
-                key={card.id}
-                className="flex flex-col bg-card border border-primary/30 rounded-2xl shadow-sm hover:shadow-md transition-all group"
-              >
-                <div className="flex items-center gap-3 p-3">
-                  {/* 操作按鈕（靠左放置，手機單手更好按） */}
-                  <div className="flex items-center gap-0.5 flex-shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (feedback?.type === 'up') {
-                          clearCardFeedback(card.id);
-                        } else {
-                          setCardFeedback(card.id, 'up');
-                          setFeedbackOpenCardId(null);
-                        }
-                      }}
-                      className={`p-1.5 rounded-lg transition-colors ${
-                        feedback?.type === 'up'
-                          ? 'text-emerald-600 bg-emerald-500/10 ring-1 ring-emerald-500/40'
-                          : 'text-muted-foreground hover:text-emerald-600 hover:bg-muted'
-                      }`}
-                      title="資訊準確（讚）"
-                    >
-                      <ThumbsUp className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFeedbackDetail(feedback?.detail || '');
-                        setFeedbackSearchName(card.name);
-                        setRefreshCardMsg(null);
-                        setFeedbackOpenCardId(isFeedbackOpen ? null : card.id);
-                      }}
-                      className={`p-1.5 rounded-lg transition-colors ${
-                        feedback?.type === 'down' || isFeedbackOpen
-                          ? 'text-destructive bg-destructive/10 ring-1 ring-destructive/40'
-                          : 'text-muted-foreground hover:text-destructive hover:bg-muted'
-                      }`}
-                      title="回饋有誤（倒讚並反饋）"
-                    >
-                      <ThumbsDown className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => router.push(`/dashboard/card/${card.id}`)}
-                      className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
-                      title="編輯回饋設定"
-                    >
-                      <Settings className="w-4 h-4" />
-                    </button>
-                    <button
-                      onClick={() => toggleCard(card.id)}
-                      className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
-                      title="從錢包移除"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {/* 卡片資訊 */}
-                  <div
-                    className="flex-1 min-w-0 cursor-pointer"
-                    onClick={() => router.push(`/dashboard/card/${card.id}`)}
-                  >
-                    <p className="font-bold text-sm truncate">{card.name}</p>
-                    <p className="text-[11px] text-muted-foreground">{card.bank} · 一般 {card.baseRate}%</p>
-                    {feedback && (
-                      <p className={`text-[10px] font-bold mt-0.5 ${feedback.type === 'up' ? 'text-emerald-600' : 'text-destructive'}`}>
-                        {feedback.type === 'up'
-                          ? '✓ 已評價：資訊準確'
-                          : `⚠ 已回報：${feedback.reason || '有誤'}${feedback.detail ? `（${feedback.detail}）` : ''}`}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* 卡片圖片 */}
-                  <div
-                    className="w-14 h-9 rounded-lg bg-muted overflow-hidden flex-shrink-0 shadow-sm cursor-pointer"
-                    onClick={() => router.push(`/dashboard/card/${card.id}`)}
-                  >
-                    <CardAvatar bank={card.bank} name={card.name} imageUrl={card.imageUrl} className="text-xs" />
-                  </div>
-                </div>
-
-                {/* 信用卡倒讚原因選擇器 */}
-                {isFeedbackOpen && (
-                  <div className="mx-3 mb-3 p-3 rounded-xl bg-destructive/5 border border-destructive/20 space-y-2.5 animate-in fade-in zoom-in-95 duration-150">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-destructive flex items-center gap-1.5">
-                        <AlertCircle className="w-3.5 h-3.5" />
-                        回報「{card.name}」的問題：
-                      </span>
-                      <div className="flex items-center gap-2">
-                        {feedback && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              clearCardFeedback(card.id);
-                              setFeedbackOpenCardId(null);
-                            }}
-                            className="text-[11px] text-muted-foreground hover:text-foreground underline"
-                          >
-                            清除評價
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => setFeedbackOpenCardId(null)}
-                          className="text-muted-foreground hover:text-foreground text-xs p-0.5"
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    </div>
-                    <input
-                      type="text"
-                      value={feedbackDetail}
-                      onChange={(e) => setFeedbackDetail(e.target.value)}
-                      placeholder="補充說明（選填，例如：7-11 實際只有 2%）"
-                      className="w-full h-9 px-3 rounded-lg border border-border bg-background text-xs focus:outline-none focus:ring-2 focus:ring-destructive/30"
-                    />
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {CARD_DOWNVOTE_REASONS.map((r) => {
-                        const selected = feedback?.type === 'down' && feedback?.reason === r.label;
-                        return (
-                          <button
-                            key={r.id}
-                            type="button"
-                            onClick={() => {
-                              setCardFeedback(card.id, 'down', r.label, feedbackDetail.trim() || undefined);
-                              setFeedbackOpenCardId(null);
-                              setFeedbackDetail("");
-                            }}
-                            className={`text-left p-2 rounded-lg border text-xs transition-all flex flex-col ${
-                              selected
-                                ? 'border-destructive bg-destructive/15 text-destructive font-bold'
-                                : 'border-border bg-background hover:bg-muted/60'
-                            }`}
-                          >
-                            <span className="font-bold">{r.label}</span>
-                            <span className="text-[10px] text-muted-foreground mt-0.5">{r.desc}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* 查證當下最新回饋（含當下年/月/日） */}
-                    {(() => {
-                      const now = new Date();
-                      const y = now.getFullYear();
-                      const m = now.getMonth() + 1;
-                      const d = now.getDate();
-                      const dateStamp = `${y}年${m}月${d}日`;
-                      const targetName = feedbackSearchName.trim() || card.name;
-                      const googleQuery = `${card.bank} ${targetName} ${dateStamp} 信用卡 回饋`;
-                      const googleUrl = `https://www.google.com/search?q=${encodeURIComponent(googleQuery)}`;
-
-                      const handleAIRefreshCard = async () => {
-                        setIsRefreshingCardAI(true);
-                        setRefreshCardMsg(null);
-                        try {
-                          const res = await fetch("/api/search-card", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                              query: targetName,
-                              bank: card.bank,
-                              apiKey: geminiApiKey,
-                              searchDate: dateStamp,
-                            }),
-                          });
-                          const data = await res.json();
-                          if (!res.ok) {
-                            if (data.isQuotaExceeded || res.status === 429) setGeminiQuotaExceeded(true);
-                            setRefreshCardMsg(`⚠️ ${data.error || "AI 查詢失敗"}`);
-                            return;
+                <div
+                  key={card.id}
+                  className="flex flex-col bg-card border border-primary/30 rounded-2xl shadow-sm hover:shadow-md transition-all group"
+                >
+                  <div className="flex items-center gap-3 p-3">
+                    {/* 操作按鈕（靠左放置，手機單手更好按） */}
+                    <div className="flex items-center gap-0.5 flex-shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (feedback?.type === 'up') {
+                            clearCardFeedback(card.id);
+                          } else {
+                            setCardFeedback(card.id, 'up');
+                            setFeedbackOpenCardId(null);
                           }
-                          updateCardDetails(card.id, {
-                            baseRate: typeof data.baseRate === "number" ? data.baseRate : card.baseRate,
-                            overseasBaseRate: typeof data.overseasBaseRate === "number" ? data.overseasBaseRate : card.overseasBaseRate,
-                            rewards: Array.isArray(data.rewards) && data.rewards.length > 0
-                              ? data.rewards.map((r: Record<string, unknown>, i: number) => ({
+                        }}
+                        className={`p-1.5 rounded-lg transition-colors ${feedback?.type === 'up'
+                            ? 'text-emerald-600 bg-emerald-500/10 ring-1 ring-emerald-500/40'
+                            : 'text-muted-foreground hover:text-emerald-600 hover:bg-muted'
+                          }`}
+                        title="資訊準確（讚）"
+                      >
+                        <ThumbsUp className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFeedbackDetail(feedback?.detail || '');
+                          setFeedbackSearchName(card.name);
+                          setRefreshCardMsg(null);
+                          setFeedbackOpenCardId(isFeedbackOpen ? null : card.id);
+                        }}
+                        className={`p-1.5 rounded-lg transition-colors ${feedback?.type === 'down' || isFeedbackOpen
+                            ? 'text-destructive bg-destructive/10 ring-1 ring-destructive/40'
+                            : 'text-muted-foreground hover:text-destructive hover:bg-muted'
+                          }`}
+                        title="回饋有誤（倒讚並反饋）"
+                      >
+                        <ThumbsDown className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => router.push(`/dashboard/card/${card.id}`)}
+                        className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
+                        title="編輯回饋設定"
+                      >
+                        <Settings className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => toggleCard(card.id)}
+                        className="p-1.5 rounded-lg text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                        title="從錢包移除"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {/* 卡片資訊 */}
+                    <div
+                      className="flex-1 min-w-0 cursor-pointer"
+                      onClick={() => router.push(`/dashboard/card/${card.id}`)}
+                    >
+                      <p className="font-bold text-sm truncate">{card.name}</p>
+                      <p className="text-[11px] text-muted-foreground">{card.bank} · 一般 {card.baseRate}%</p>
+                      {feedback && (
+                        <p className={`text-[10px] font-bold mt-0.5 ${feedback.type === 'up' ? 'text-emerald-600' : 'text-destructive'}`}>
+                          {feedback.type === 'up'
+                            ? '✓ 已評價：資訊準確'
+                            : `⚠ 已回報：${feedback.reason || '有誤'}${feedback.detail ? `（${feedback.detail}）` : ''}`}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* 卡片圖片 */}
+                    <div
+                      className="w-14 h-9 rounded-lg bg-muted overflow-hidden flex-shrink-0 shadow-sm cursor-pointer"
+                      onClick={() => router.push(`/dashboard/card/${card.id}`)}
+                    >
+                      <CardAvatar bank={card.bank} name={card.name} imageUrl={card.imageUrl} className="text-xs" />
+                    </div>
+                  </div>
+
+                  {/* 信用卡倒讚原因選擇器 */}
+                  {isFeedbackOpen && (
+                    <div className="mx-3 mb-3 p-3 rounded-xl bg-destructive/5 border border-destructive/20 space-y-2.5 animate-in fade-in zoom-in-95 duration-150">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-destructive flex items-center gap-1.5">
+                          <AlertCircle className="w-3.5 h-3.5" />
+                          回報「{card.name}」的問題：
+                        </span>
+                        <div className="flex items-center gap-2">
+                          {feedback && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                clearCardFeedback(card.id);
+                                setFeedbackOpenCardId(null);
+                              }}
+                              className="text-[11px] text-muted-foreground hover:text-foreground underline"
+                            >
+                              清除評價
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setFeedbackOpenCardId(null)}
+                            className="text-muted-foreground hover:text-foreground text-xs p-0.5"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      </div>
+                      <input
+                        type="text"
+                        value={feedbackDetail}
+                        onChange={(e) => setFeedbackDetail(e.target.value)}
+                        placeholder="補充說明（選填，例如：7-11 實際只有 2%）"
+                        className="w-full h-9 px-3 rounded-lg border border-border bg-background text-xs focus:outline-none focus:ring-2 focus:ring-destructive/30"
+                      />
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {CARD_DOWNVOTE_REASONS.map((r) => {
+                          const selected = feedback?.type === 'down' && feedback?.reason === r.label;
+                          return (
+                            <button
+                              key={r.id}
+                              type="button"
+                              onClick={() => {
+                                setCardFeedback(card.id, 'down', r.label, feedbackDetail.trim() || undefined);
+                                setFeedbackOpenCardId(null);
+                                setFeedbackDetail("");
+                              }}
+                              className={`text-left p-2 rounded-lg border text-xs transition-all flex flex-col ${selected
+                                  ? 'border-destructive bg-destructive/15 text-destructive font-bold'
+                                  : 'border-border bg-background hover:bg-muted/60'
+                                }`}
+                            >
+                              <span className="font-bold">{r.label}</span>
+                              <span className="text-[10px] text-muted-foreground mt-0.5">{r.desc}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {/* 查證當下最新回饋（含當下年/月/日） */}
+                      {(() => {
+                        const now = new Date();
+                        const y = now.getFullYear();
+                        const m = now.getMonth() + 1;
+                        const d = now.getDate();
+                        const dateStamp = `${y}年${m}月${d}日`;
+                        const targetName = feedbackSearchName.trim() || card.name;
+                        const googleQuery = `${card.bank} ${targetName} ${dateStamp} 信用卡 回饋`;
+                        const googleUrl = `https://www.google.com/search?q=${encodeURIComponent(googleQuery)}`;
+
+                        const handleAIRefreshCard = async () => {
+                          setIsRefreshingCardAI(true);
+                          setRefreshCardMsg(null);
+                          try {
+                            const res = await fetch("/api/search-card", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                query: targetName,
+                                bank: card.bank,
+                                apiKey: geminiApiKey,
+                                provider: aiProvider,
+                                model: aiModel || undefined,
+                                baseUrl: aiBaseUrl || undefined,
+                                searchDate: dateStamp,
+                              }),
+                            });
+                            const data = await res.json();
+                            if (!res.ok) {
+                              if (data.isQuotaExceeded || res.status === 429) setGeminiQuotaExceeded(true);
+                              setRefreshCardMsg(`⚠️ ${data.error || "AI 查詢失敗"}`);
+                              return;
+                            }
+                            updateCardDetails(card.id, {
+                              baseRate: typeof data.baseRate === "number" ? data.baseRate : card.baseRate,
+                              overseasBaseRate: typeof data.overseasBaseRate === "number" ? data.overseasBaseRate : card.overseasBaseRate,
+                              rewards: Array.isArray(data.rewards) && data.rewards.length > 0
+                                ? data.rewards.map((r: Record<string, unknown>, i: number) => ({
                                   ...r,
                                   id: `r-ai-${Date.now()}-${i}`,
                                 }))
-                              : card.rewards,
-                          });
-                          markCardRewardUpdated(card.id, "ai");
-                          setRefreshCardMsg(`✓ 已依 ${dateStamp} 最新資訊更新此卡回饋（舊評價已自動淡化提醒）`);
-                        } catch {
-                          setRefreshCardMsg("⚠️ 網路錯誤，請稍後再試");
-                        } finally {
-                          setIsRefreshingCardAI(false);
-                        }
-                      };
+                                : card.rewards,
+                            });
+                            markCardRewardUpdated(card.id, "ai");
+                            setRefreshCardMsg(`✓ 已依 ${dateStamp} 最新資訊更新此卡回饋（舊評價已自動淡化提醒）`);
+                          } catch {
+                            setRefreshCardMsg("⚠️ 網路錯誤，請稍後再試");
+                          } finally {
+                            setIsRefreshingCardAI(false);
+                          }
+                        };
 
-                      return (
-                        <div className="pt-2 border-t border-destructive/20 space-y-2">
-                          <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                            <span className="font-bold text-foreground">查證最新回饋</span>
-                            <span>基準日：{dateStamp}</span>
-                          </div>
-                          <input
-                            type="text"
-                            value={feedbackSearchName}
-                            onChange={(e) => setFeedbackSearchName(e.target.value)}
-                            placeholder="輸入要查證的信用卡名稱"
-                            className="w-full h-9 px-3 rounded-lg border border-border bg-background text-xs focus:outline-none focus:ring-2 focus:ring-primary/30"
-                          />
-                          <div className="flex flex-wrap gap-1.5">
-                            <a
-                              href={
-                                card.officialUrl ||
-                                `https://www.google.com/search?q=${encodeURIComponent(`${card.bank} ${targetName} 官網 信用卡 回饋`)}`
-                              }
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex-1 min-w-[120px] flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-background border border-border text-xs font-bold hover:bg-muted transition-colors"
-                            >
-                              <ExternalLink className="w-3.5 h-3.5 text-primary" />
-                              {card.officialUrl ? "銀行官網" : "搜銀行官網"}
-                            </a>
-                            <a
-                              href={googleUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex-1 min-w-[120px] flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-background border border-border text-xs font-bold hover:bg-muted transition-colors"
-                            >
-                              <Search className="w-3.5 h-3.5 text-primary" />
-                              Google 搜最新回饋
-                              <ExternalLink className="w-3 h-3 text-muted-foreground" />
-                            </a>
-                            {geminiApiKey && !geminiQuotaExceeded && (
+                        return (
+                          <div className="pt-2 border-t border-destructive/20 space-y-2">
+                            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                              <span className="font-bold text-foreground">查證最新回饋</span>
+                              <span>基準日：{dateStamp}</span>
+                            </div>
+                            <input
+                              type="text"
+                              value={feedbackSearchName}
+                              onChange={(e) => setFeedbackSearchName(e.target.value)}
+                              placeholder="輸入要查證的信用卡名稱"
+                              className="w-full h-9 px-3 rounded-lg border border-border bg-background text-xs focus:outline-none focus:ring-2 focus:ring-primary/30"
+                            />
+                            <div className="flex flex-wrap gap-1.5">
+                              <a
+                                href={
+                                  card.officialUrl ||
+                                  `https://www.google.com/search?q=${encodeURIComponent(`${card.bank} ${targetName} 官網 信用卡 回饋`)}`
+                                }
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex-1 min-w-[120px] flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-background border border-border text-xs font-bold hover:bg-muted transition-colors"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5 text-primary" />
+                                {card.officialUrl ? "銀行官網" : "搜銀行官網"}
+                              </a>
+                              <a
+                                href={googleUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex-1 min-w-[120px] flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-background border border-border text-xs font-bold hover:bg-muted transition-colors"
+                              >
+                                <Search className="w-3.5 h-3.5 text-primary" />
+                                Google 搜最新回饋
+                                <ExternalLink className="w-3 h-3 text-muted-foreground" />
+                              </a>
+                              {geminiApiKey && !geminiQuotaExceeded && (
+                                <button
+                                  type="button"
+                                  onClick={handleAIRefreshCard}
+                                  disabled={isRefreshingCardAI}
+                                  className="flex-1 min-w-[140px] flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-indigo-500 text-white text-xs font-bold hover:bg-indigo-600 disabled:opacity-50 transition-colors"
+                                >
+                                  {isRefreshingCardAI ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                                  {isRefreshingCardAI ? "AI 查證中..." : "AI 重查並更新"}
+                                </button>
+                              )}
                               <button
                                 type="button"
-                                onClick={handleAIRefreshCard}
-                                disabled={isRefreshingCardAI}
-                                className="flex-1 min-w-[140px] flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-indigo-500 text-white text-xs font-bold hover:bg-indigo-600 disabled:opacity-50 transition-colors"
+                                onClick={() => router.push(`/dashboard/card/${card.id}`)}
+                                className="py-2 px-2.5 rounded-lg bg-primary/10 text-primary text-xs font-bold hover:bg-primary/20 transition-colors"
                               >
-                                {isRefreshingCardAI ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                                {isRefreshingCardAI ? "AI 查證中..." : "AI 重查並更新"}
+                                手動修改
                               </button>
+                            </div>
+                            {refreshCardMsg && (
+                              <p className={`text-[11px] font-bold ${refreshCardMsg.startsWith("✓") ? "text-emerald-600" : "text-destructive"}`}>
+                                {refreshCardMsg}
+                              </p>
                             )}
-                            <button
-                              type="button"
-                              onClick={() => router.push(`/dashboard/card/${card.id}`)}
-                              className="py-2 px-2.5 rounded-lg bg-primary/10 text-primary text-xs font-bold hover:bg-primary/20 transition-colors"
-                            >
-                              手動修改
-                            </button>
                           </div>
-                          {refreshCardMsg && (
-                            <p className={`text-[11px] font-bold ${refreshCardMsg.startsWith("✓") ? "text-emerald-600" : "text-destructive"}`}>
-                              {refreshCardMsg}
-                            </p>
-                          )}
-                        </div>
-                      );
-                    })()}
-                  </div>
-                )}
+                        );
+                      })()}
+                    </div>
+                  )}
 
-                {/* 方案選擇與權益比較（若卡片有 plans，如台新Richart、國泰CUBE）*/}
-                {card.plans && card.plans.length > 0 && (
-                  <div className="px-3 pb-3 -mt-1 border-t border-border/40 pt-2 bg-muted/10 rounded-b-2xl">
-                    <CardPlanComparison card={card} compact={true} />
-                  </div>
-                )}
-              </div>
+                  {/* 方案選擇與權益比較（若卡片有 plans，如台新Richart、國泰CUBE）*/}
+                  {card.plans && card.plans.length > 0 && (
+                    <div className="px-3 pb-3 -mt-1 border-t border-border/40 pt-2 bg-muted/10 rounded-b-2xl">
+                      <CardPlanComparison card={card} compact={true} />
+                    </div>
+                  )}
+                </div>
               );
             })}
           </div>
@@ -840,9 +864,8 @@ export default function DashboardPage() {
                       return (
                         <div
                           key={card.id}
-                          className={`flex items-center p-3 border rounded-xl transition-all ${
-                            isOwned ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-card hover:bg-muted/30"
-                          }`}
+                          className={`flex items-center p-3 border rounded-xl transition-all ${isOwned ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-card hover:bg-muted/30"
+                            }`}
                         >
                           <button
                             onClick={() => toggleCard(card.id)}
@@ -1044,9 +1067,8 @@ export default function DashboardPage() {
                             return (
                               <div
                                 key={card.id}
-                                className={`relative flex items-center p-3 border rounded-xl transition-all ${
-                                  isOwned ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-card hover:bg-muted/30"
-                                }`}
+                                className={`relative flex items-center p-3 border rounded-xl transition-all ${isOwned ? "border-primary bg-primary/5 shadow-sm" : "border-border bg-card hover:bg-muted/30"
+                                  }`}
                               >
                                 <button
                                   onClick={() => toggleCard(card.id)}
@@ -1110,9 +1132,8 @@ export default function DashboardPage() {
             return (
               <div
                 key={method.id}
-                className={`flex items-center justify-between p-3 border rounded-xl transition-all shadow-sm ${
-                  isOwned ? "border-primary bg-primary/10" : "border-border bg-card hover:bg-muted/50"
-                }`}
+                className={`flex items-center justify-between p-3 border rounded-xl transition-all shadow-sm ${isOwned ? "border-primary bg-primary/10" : "border-border bg-card hover:bg-muted/50"
+                  }`}
               >
                 <button
                   type="button"

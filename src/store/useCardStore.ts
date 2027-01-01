@@ -20,6 +20,7 @@ import {
   fetchCloudUserSettings,
   upsertCloudUserSettings,
 } from '@/lib/supabase/settingsSync';
+import type { AiProviderId } from '@/lib/aiProviders';
 
 export interface AuthUser {
   id: string;
@@ -68,6 +69,9 @@ interface CardStore {
   locationHistory: LocationHistory[];
   currentLocation: { lat: number; lng: number } | null;
   geminiApiKey: string | null;
+  aiProvider: AiProviderId;
+  aiModel: string;
+  aiBaseUrl: string;
   googleMapsApiKey: string | null;
   userNationality: string;
   geminiQuotaExceeded: boolean;
@@ -133,6 +137,9 @@ interface CardStore {
   addLocation: (lat: number, lng: number) => void;
   setCurrentLocation: (lat: number, lng: number) => void;
   setGeminiApiKey: (key: string | null) => void;
+  setAiProvider: (provider: AiProviderId) => void;
+  setAiModel: (model: string) => void;
+  setAiBaseUrl: (url: string) => void;
   setGoogleMapsApiKey: (key: string | null) => void;
   setUserNationality: (nationality: string) => void;
   setGeminiQuotaExceeded: (exceeded: boolean) => void;
@@ -171,6 +178,9 @@ export const useCardStore = create<CardStore>()(
       locationHistory: [],
       currentLocation: null,
       geminiApiKey: null,
+      aiProvider: 'gemini',
+      aiModel: '',
+      aiBaseUrl: '',
       googleMapsApiKey: null,
       userNationality: 'zh-TW',
       geminiQuotaExceeded: false,
@@ -503,6 +513,9 @@ export const useCardStore = create<CardStore>()(
       setSearchResultLimit: (limit) => set({ searchResultLimit: Math.max(1, Math.min(20, limit)) }),
       setManualFloor: (floor) => set({ manualFloor: floor }),
       setGeminiApiKey: (key) => set({ geminiApiKey: key, geminiQuotaExceeded: false }),
+      setAiProvider: (provider) => set({ aiProvider: provider, geminiQuotaExceeded: false }),
+      setAiModel: (model) => set({ aiModel: model }),
+      setAiBaseUrl: (url) => set({ aiBaseUrl: url }),
       setGoogleMapsApiKey: (key) => set({ googleMapsApiKey: key, googleMapsQuotaExceeded: false }),
       setUserNationality: (nationality) => set({ userNationality: nationality }),
       setGeminiQuotaExceeded: (exceeded) => set({ geminiQuotaExceeded: exceeded }),
